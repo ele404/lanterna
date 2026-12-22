@@ -235,7 +235,10 @@ doc updated, responsible-use note still accurate. Build in this order.
 - **P2 — More parsers.** §4.2, in the stated priority order, one parser per step. *Done:*
   each parser's acceptance test.
 - **P3 — Command & evidence journal.** §4.3. This is the bridge to the "real-time" feel
-  and the highest-value new capability. *Done:* its acceptance test.
+  and the highest-value new capability. *Done:* its acceptance test. **(Done — `run`
+  (execute the operator's own command, capture output with SHA-256 under the workspace,
+  optional auto-import), `log` (record a command run elsewhere), and `journal`
+  (list/search, with `--redact` masking secrets); 9 tests in `test_journal.py`.)**
 - **P4 — Knowledge base & confidence.** §4.4. Grow rules toward OSCP as the operator
   learns; each addition is a tested rule. *Done:* its acceptance test.
 - **P5 — Correlation growth.** §4.5. *Done:* its acceptance test.

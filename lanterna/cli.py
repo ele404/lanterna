@@ -12,7 +12,7 @@ import os
 import sys
 from typing import List, Optional, TextIO
 
-from . import __version__, workspace
+from . import __version__, journal, workspace
 from .ingest import get_parser
 from .knowledge import correlate, engine
 from .llm.factory import make_backend
@@ -365,6 +365,100 @@ def _resolve_db(args) -> str:
     return str(workspace.ws_db(cur)) if cur else "engagement.db"
 
 
+# --- journal (P3) ----------------------------------------------------------
+
+def _journal_dir(db_path: str) -> str:
+    db_dir = os.path.dirname(os.path.abspath(db_path))
+    jdir = os.path.join(db_dir, "raw", "journal")
+    os.makedirs(jdir, exist_ok=True)
+    return jdir
+
+
+def _auto_import(state: State, tool: str, text: str, source: str, sha: str,
+                 raw_path: Optional[str], out: TextIO, err: TextIO) -> None:
+    """Se l'output e' di un tool noto, lo importa nello stato (stesso percorso di
+    'import', avvisi di scope inclusi)."""
+    result = get_parser(tool)(text)
+    counts = _persist(state, result)
+    state.record_import(tool, source, sha256=sha, raw_path=raw_path)
+    oos = [h.ip for h, _ in result.hosts if state.ip_in_scope(h.ip) is False]
+    for w in result.warnings:
+        print(f"  warning: {w}", file=err)
+    for ip in oos:
+        print(f"  SCOPE WARNING: {ip} is outside the authorized scope", file=err)
+    print(f"  imported ({tool}): {counts['hosts']} hosts, {counts['services']} services, "
+          f"{counts['findings']} findings -> run 'lanterna suggest'", file=out)
+
+
+def _cmd_run(args, out: TextIO, err: TextIO) -> int:
+    # R5: eseguiamo il comando DELL'OPERATORE e lo registriamo; non scegliamo noi
+    # nulla e non originiamo attacchi.
+    stdout, stderr, code = journal.run_and_capture(args.command, timeout=args.timeout)
+    sha = journal.sha256_text(stdout)
+    jdir = _journal_dir(args.db)
+    op = os.path.join(jdir, sha + ".out")
+    with open(op, "w", encoding="utf-8") as fh:
+        fh.write(stdout)
+    ep = None
+    if stderr.strip():
+        ep = os.path.join(jdir, sha + ".err")
+        with open(ep, "w", encoding="utf-8") as fh:
+            fh.write(stderr)
+    state = State(args.db)
+    state.add_journal(command=args.command, host_ip=args.host, purpose=args.purpose,
+                      tool=args.tool, exit_code=code, stdout_path=op, stderr_path=ep,
+                      sha256=sha)
+    print(f"[exit {code}] {args.command}", file=out)
+    print(f"  captured: raw/journal/{sha[:12]}… (exit {code})", file=err)
+    if args.tool:
+        _auto_import(state, args.tool, stdout, f"journal:{args.command}", sha, op, out, err)
+    state.close()
+    return 0
+
+
+def _cmd_log(args, out: TextIO, err: TextIO) -> int:
+    if args.stdin:
+        text = sys.stdin.read()
+    elif args.output_file:
+        with open(args.output_file, "r", encoding="utf-8", errors="replace") as fh:
+            text = fh.read()
+    else:
+        text = ""
+    sha = journal.sha256_text(text)
+    op = None
+    if text:
+        jdir = _journal_dir(args.db)
+        op = os.path.join(jdir, sha + ".out")
+        with open(op, "w", encoding="utf-8") as fh:
+            fh.write(text)
+    state = State(args.db)
+    state.add_journal(command=args.command, host_ip=args.host, purpose=args.purpose,
+                      tool=args.tool, exit_code=args.exit_code, stdout_path=op, sha256=sha)
+    print(f"Recorded: {args.command}", file=out)
+    if args.tool and text:
+        _auto_import(state, args.tool, text, f"log:{args.command}", sha, op, out, err)
+    state.close()
+    return 0
+
+
+def _cmd_journal(args, out: TextIO, err: TextIO) -> int:
+    state = State(args.db)
+    rows = state.journal(query=args.query, host=args.host, tool=args.tool)
+    state.close()
+    if not rows:
+        print("Journal empty.", file=out)
+        return 0
+    for r in rows:
+        cmd = journal.redact_secrets(r["command"]) if args.redact else r["command"]
+        line = f"  #{r['id']} [{r['ran_at']}] (exit {r['exit_code']}) {cmd}"
+        if r["host_ip"]:
+            line += f"  host={r['host_ip']}"
+        if r["tool"]:
+            line += f"  tool={r['tool']}"
+        print(line, file=out)
+    return 0
+
+
 # --- parser degli argomenti ------------------------------------------------
 
 def build_parser() -> argparse.ArgumentParser:
@@ -432,6 +526,35 @@ def build_parser() -> argparse.ArgumentParser:
     pw.add_argument("name", nargs="?", help="workspace name (for create/use/purge)")
     pw.add_argument("--yes", action="store_true", help="confirm a purge")
     pw.set_defaults(func=_cmd_workspace)
+
+    prun = sub.add_parser("run",
+                          help="run YOUR command, capture and journal its output "
+                               "(records your command; never originates an attack)")
+    prun.add_argument("command", help='the command to run, quoted, e.g. "nmap -sV 10.10.10.5"')
+    prun.add_argument("--host", help="host this command relates to (for the journal)")
+    prun.add_argument("--purpose", help="why you ran it")
+    prun.add_argument("--tool", choices=["nmap", "ffuf", "paste"],
+                      help="if set, auto-import the output with this parser")
+    prun.add_argument("--timeout", type=int, help="seconds before the command is interrupted")
+    prun.set_defaults(func=_cmd_run)
+
+    plog = sub.add_parser("log", help="record a command you ran elsewhere (no execution)")
+    plog.add_argument("--command", required=True)
+    plog.add_argument("--host")
+    plog.add_argument("--purpose")
+    plog.add_argument("--tool", choices=["nmap", "ffuf", "paste"],
+                      help="if set, auto-import the pasted output with this parser")
+    plog.add_argument("--exit", type=int, default=0, dest="exit_code", help="the command's exit code")
+    plog.add_argument("--output-file", dest="output_file", help="file holding the command's output")
+    plog.add_argument("--stdin", action="store_true", help="read the output from stdin")
+    plog.set_defaults(func=_cmd_log)
+
+    pj = sub.add_parser("journal", help="list or search the command journal")
+    pj.add_argument("--query", help="substring to search in the command")
+    pj.add_argument("--host")
+    pj.add_argument("--tool", choices=["nmap", "ffuf", "paste"])
+    pj.add_argument("--redact", action="store_true", help="mask secrets when showing commands")
+    pj.set_defaults(func=_cmd_journal)
     return p
 
 

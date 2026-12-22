@@ -17,6 +17,11 @@ steps from a rule base, and drafts a report. It never touches a target.
   (SHA-256) for an audit trail. Those copies, the database and the reports contain IPs,
   versions and sometimes credentials; they are git-ignored and must never be committed
   or shared unredacted.
+- **The journal runs your own commands.** `lanterna run` executes the command you type,
+  on your own machine, and records it (R5); it never selects a target or originates an
+  attack. Captured output can contain secrets — it is stored locally under the workspace
+  and git-ignored, and `lanterna journal --redact` masks common secrets when you show or
+  share it.
 - **It does not act.** lanterna never runs a scan, an exploit, or any command. The
   suggestions it prints are text for a human to consider and run, on an authorized
   target, after judgement.

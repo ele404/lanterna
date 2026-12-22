@@ -30,6 +30,19 @@ CREATE TABLE IF NOT EXISTS scope (
   note TEXT,
   UNIQUE(kind, cidr)
 );
+-- journal: cosa ha lanciato l'operatore, con hash e ora (traccia verificabile).
+CREATE TABLE IF NOT EXISTS journal (
+  id          INTEGER PRIMARY KEY,
+  command     TEXT NOT NULL,
+  host_ip     TEXT,
+  purpose     TEXT,
+  tool        TEXT,
+  exit_code   INTEGER,
+  stdout_path TEXT,
+  stderr_path TEXT,
+  sha256      TEXT,
+  ran_at      TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS hosts (
   id       INTEGER PRIMARY KEY,
   ip       TEXT NOT NULL UNIQUE,
@@ -249,6 +262,38 @@ class State:
         if any(r["kind"] == "allow" for r in rows):
             return _in("allow")
         return True
+
+    def add_journal(self, command: str, host_ip: Optional[str] = None,
+                    purpose: Optional[str] = None, tool: Optional[str] = None,
+                    exit_code: Optional[int] = None, stdout_path: Optional[str] = None,
+                    stderr_path: Optional[str] = None, sha256: Optional[str] = None) -> int:
+        cur = self.conn.execute(
+            """INSERT INTO journal(command, host_ip, purpose, tool, exit_code,
+                                   stdout_path, stderr_path, sha256, ran_at)
+               VALUES(?,?,?,?,?,?,?,?,?)""",
+            (command, host_ip, purpose, tool, exit_code, stdout_path, stderr_path,
+             sha256, _now()),
+        )
+        self.conn.commit()
+        return int(cur.lastrowid)
+
+    def journal(self, query: Optional[str] = None, host: Optional[str] = None,
+                tool: Optional[str] = None) -> List[sqlite3.Row]:
+        sql = "SELECT * FROM journal"
+        where, params = [], []
+        if query:
+            where.append("command LIKE ?")
+            params.append(f"%{query}%")
+        if host:
+            where.append("host_ip = ?")
+            params.append(host)
+        if tool:
+            where.append("tool = ?")
+            params.append(tool)
+        if where:
+            sql += " WHERE " + " AND ".join(where)
+        sql += " ORDER BY id"
+        return self.conn.execute(sql, params).fetchall()
 
     def add_credential(self, cred: Credential, host_id: Optional[int] = None) -> None:
         self.conn.execute(
