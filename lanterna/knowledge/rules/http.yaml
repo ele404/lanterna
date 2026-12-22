@@ -1,0 +1,16 @@
+# Regole web (porte HTTP/HTTPS comuni).
+- id: WEB-ENUM-001
+  level: ejpt
+  when:
+    service.port: {in: [80, 443, 8080, 8000, 8443]}
+  suggest:
+    - text: "whatweb http://{host.ip}:{service.port}"
+      why: "Identifies the server, framework and CMS before anything else."
+    - text: "nikto -h http://{host.ip}:{service.port}"
+      why: "Known issues, dangerous files, outdated software."
+    - text: "ffuf -u http://{host.ip}:{service.port}/FUZZ -w <wordlist> -of json -o ffuf.json  (then: lanterna import --tool ffuf ffuf.json)"
+      why: "Content discovery of hidden paths; re-import the JSON to keep track of it."
+  references:
+    - "ejpt-notes: cheatsheets/web.md"
+    - "ejpt-notes: notes/10-web-http.md"
+  tags: [enumeration, web]

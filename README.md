@@ -10,9 +10,10 @@ you are starting here, read [BLUEPRINT.md](BLUEPRINT.md) first — it is the ste
 plan — and [docs/positioning.md](docs/positioning.md) for why this tool exists next to the
 dozens of others.
 
-> **Status: in design.** The architecture, rules and roadmap are written; the full-product
-> code is being built milestone by milestone on top of the MVP. Nothing here is a finished
-> product yet.
+> **Status: early build.** The architecture, rules and roadmap are written, and the build
+> has started on top of the MVP code. Done so far: **P0** (repo seeded from the MVP, 67 MVP
+> tests passing here) and **P1** (workspaces — one DB per engagement). The rest follows the
+> milestones in the blueprint. Not a finished product yet.
 
 > **Not an attack tool.** Lanterna runs no scans and no exploits and ships no payloads.
 > Everything it prints is text for a human to weigh and run on an authorized target.
@@ -29,6 +30,22 @@ clearly labelled, and never acts. Engagement data never leaves the machine, by d
 - **A knowledge base that grows with the operator** — the rules are the author's own
   study notes, versioned (eJPT → OSCP).
 - **Air-gapped by contract** — the clean answer to the confidentiality/GDPR problem.
+
+## Try the current build
+
+```bash
+pip install -e .                     # installs the `lanterna` command (needs only PyYAML)
+
+lanterna workspace create acme-ext   # one engagement = one isolated workspace
+lanterna scope add 10.10.10.0/24     # authorized scope (optional, warns on out-of-scope)
+lanterna import --tool nmap scan.xml # routes into the current workspace, no --db needed
+lanterna suggest                     # next steps, each with its reason
+lanterna report -o report.md
+lanterna workspace purge acme-ext --yes   # deletes the engagement's DB, raw and reports
+```
+
+Each workspace lives under `$LANTERNA_HOME` (default `~/.local/share/lanterna/`) with its
+own database and hashed raw copies; nothing leaves the machine.
 
 ## Design
 

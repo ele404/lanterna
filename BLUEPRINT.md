@@ -205,8 +205,12 @@ Each module is independent and tested. "Done-when" is its acceptance test.
 
 Additive only. Never drop a column; migrate forward. New tables (sketch):
 
-- `workspaces(id, name, client, started_at, status)` — or keep one-DB-per-workspace and
-  store workspace meta in a `meta` table. Decide in P0 and record the decision here.
+- **DECIDED (P0): one DB per workspace.** Each engagement is a folder under the Lanterna
+  home (`$LANTERNA_HOME` or `~/.local/share/lanterna/workspaces/<name>/`) with its own
+  `engagement.db` and `raw/`. The "registry" is just those folders plus a `current`
+  pointer file — no shared `workspaces` table. This isolates engagements and makes purge a
+  folder delete (R8/R10). Workspace meta (client, dates, status) will live in a small
+  `meta` table inside each workspace DB when needed.
 - `journal(id, command, host_id, purpose, stdout_path, stderr_path, exit_code, sha256, ran_at)`
 - `evidence(id, finding_id, path, sha256, source, captured_at)`
 - `kb_refs(id, product, version_range, cve, url, note)` and a `confidence` column on
@@ -223,8 +227,11 @@ doc updated, responsible-use note still accurate. Build in this order.
 - **P0 — Foundation decisions.** Confirm the identity and non-goals above. Decide
   one-DB-per-workspace vs workspaces table (record the decision in §5). Set up the new
   repo from the MVP code, CI matrix, and this blueprint. *Done:* repo builds, MVP tests
-  pass under the new repo, CI green.
-- **P1 — Workspaces & scope.** §4.1. *Done:* its acceptance test.
+  pass under the new repo, CI green. **(Done — decision recorded in §5; 67 MVP tests pass
+  under this repo.)**
+- **P1 — Workspaces & scope.** §4.1. *Done:* its acceptance test. **(Done — `workspace`
+  module and `lanterna workspace create/list/use/purge`; one DB per workspace; CLI routes
+  the DB to the current workspace when `--db` is omitted; 8 tests in `test_workspace.py`.)**
 - **P2 — More parsers.** §4.2, in the stated priority order, one parser per step. *Done:*
   each parser's acceptance test.
 - **P3 — Command & evidence journal.** §4.3. This is the bridge to the "real-time" feel

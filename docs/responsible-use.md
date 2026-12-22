@@ -1,0 +1,37 @@
+# Responsible use
+
+lanterna is a **reporting and methodology aid**, not an attack tool. It reads
+output the operator already produced, keeps it in a local database, suggests next
+steps from a rule base, and drafts a report. It never touches a target.
+
+- **Authorized engagements only.** Use it on data from tests you are authorized to
+  run: your own labs, lab platforms, or engagements with written permission. You can
+  record the authorized scope (`lanterna scope add`); an imported host outside it is
+  flagged with a warning. The check is a safety net, not permission: it warns, it does
+  not grant.
+- **Exam mode.** `lanterna --exam` turns the optional LLM layer off and prints a
+  reminder. It does not make any feature "exam-approved": exam rules change, so check
+  your provider's current rules before every exam and disable whatever they do not
+  allow.
+- **Raw copies hold sensitive data.** Each import is copied under `raw/` and hashed
+  (SHA-256) for an audit trail. Those copies, the database and the reports contain IPs,
+  versions and sometimes credentials; they are git-ignored and must never be committed
+  or shared unredacted.
+- **It does not act.** lanterna never runs a scan, an exploit, or any command. The
+  suggestions it prints are text for a human to consider and run, on an authorized
+  target, after judgement.
+- **It contains no exploits or payloads.** The rule base holds standard, documented,
+  operator-run commands and methodology, with a rationale for each. It does not ship
+  credential lists, payloads, or exploit code, and contributions that add them are
+  out of scope.
+- **Engagement data stays local (R3, R8).** The state database, raw tool output and
+  reports hold sensitive data (IPs, versions, sometimes credentials). They are
+  git-ignored and live outside the repository. Never commit them.
+- **The optional LLM layer defaults to off.** The local backend (Ollama) keeps data on
+  your machine. A non-local API backend sends data away and free tiers often train on
+  it, so use an external API only with synthetic or non-sensitive data, never on a
+  real engagement.
+- **The report is a draft.** Every finding and suggestion must be verified by the
+  operator before anything is acted on or delivered.
+
+The author takes no responsibility for misuse.

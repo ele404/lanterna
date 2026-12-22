@@ -1,0 +1,23 @@
+# Dati dell'ingaggio: MAI nel versionamento (regole R3, R8)
+*.db
+engagement.db
+report*.md
+/raw/
+/loot/
+*.ffuf.json
+config.toml
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.ruff_cache/
+*.egg-info/
+build/
+dist/
+
+# editor / sistema
+.vscode/
+.idea/
+.DS_Store

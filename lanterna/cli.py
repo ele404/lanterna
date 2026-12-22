@@ -1,0 +1,450 @@
+"""Interfaccia a riga di comando.
+
+Comandi: import, show, suggest, report. Nessuno di questi tocca un bersaglio:
+leggono file o stdin e scrivono il database, i suggerimenti e il report.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import os
+import sys
+from typing import List, Optional, TextIO
+
+from . import __version__, workspace
+from .ingest import get_parser
+from .knowledge import correlate, engine
+from .llm.factory import make_backend
+from .models import Credential, Host, ParseResult, Suggestion
+from .report import generator
+from .state import State
+
+
+# --- persistenza di un ParseResult ----------------------------------------
+
+def _persist(state: State, result: ParseResult) -> dict:
+    counts = {"hosts": 0, "services": 0, "findings": 0, "credentials": 0}
+    ip_to_id = {}
+    for host, services in result.hosts:
+        hid = state.upsert_host(host)
+        ip_to_id[host.ip] = hid
+        counts["hosts"] += 1
+        for svc in services:
+            state.upsert_service(hid, svc)
+            counts["services"] += 1
+    for f in result.findings:
+        hid = ip_to_id.get(f.host_ip)
+        if hid is None and f.host_ip:
+            hid = state.upsert_host(Host(ip=f.host_ip))
+            ip_to_id[f.host_ip] = hid
+        state.add_finding(f, host_id=hid)
+        counts["findings"] += 1
+    for c in result.credentials:
+        hid = ip_to_id.get(c.host_ip) if c.host_ip else None
+        state.add_credential(c, host_id=hid)
+        counts["credentials"] += 1
+    return counts
+
+
+def _hosts_with_services(state: State) -> List[tuple]:
+    out = []
+    for h in state.hosts():
+        hd = dict(h)
+        svcs = [dict(s) for s in state.services(h["id"])]
+        out.append((hd, svcs))
+    return out
+
+
+def _load_backend_name(config_path: Optional[str], err: TextIO) -> str:
+    if not config_path:
+        return "none"
+    try:
+        import tomllib  # Python 3.11+
+    except ModuleNotFoundError:
+        print("lanterna: TOML config needs Python 3.11+, LLM backend = none",
+              file=err)
+        return "none"
+    try:
+        with open(config_path, "rb") as fh:
+            data = tomllib.load(fh)
+        return str(data.get("llm", {}).get("backend", "none"))
+    except (OSError, ValueError) as exc:
+        print(f"lanterna: config not readable ({exc}), LLM backend = none", file=err)
+        return "none"
+
+
+# --- comandi ---------------------------------------------------------------
+
+def _store_raw(db_path: str, tool: str, source: Optional[str],
+               data: bytes) -> tuple:
+    """Salva una copia immutabile del grezzo in raw/<sha>.<ext> accanto al DB e
+    restituisce (sha256, raw_path). La copia esiste per l'audit trail (R: traccia
+    verificabile); se esiste gia' un file con lo stesso hash non lo riscrive."""
+    sha = hashlib.sha256(data).hexdigest()
+    db_dir = os.path.dirname(os.path.abspath(db_path))
+    raw_dir = os.path.join(db_dir, "raw")
+    os.makedirs(raw_dir, exist_ok=True)
+    ext = (os.path.splitext(source)[1] if source and source != "stdin" else "") or f".{tool}"
+    raw_path = os.path.join(raw_dir, sha + ext)
+    if not os.path.exists(raw_path):
+        with open(raw_path, "wb") as fh:
+            fh.write(data)
+    return sha, raw_path
+
+
+def _cmd_import(args, out: TextIO, err: TextIO) -> int:
+    parse = get_parser(args.tool)
+    if args.stdin:
+        data = sys.stdin.buffer.read() if hasattr(sys.stdin, "buffer") else sys.stdin.read().encode()
+        raw = data.decode("utf-8", "replace")
+        source = "stdin"
+    else:
+        if not args.file:
+            print("error: provide a file or --stdin", file=err)
+            return 2
+        with open(args.file, "rb") as fh:
+            data = fh.read()
+        raw = data.decode("utf-8", "replace")
+        source = args.file
+    result = parse(raw)
+    state = State(args.db)
+    counts = _persist(state, result)
+    sha, raw_path = _store_raw(args.db, args.tool, source, data)
+    state.record_import(args.tool, source, sha256=sha, raw_path=raw_path)
+    # controllo scope: avviso (non blocco) per gli host fuori dal perimetro autorizzato
+    out_of_scope = [host.ip for host, _ in result.hosts if state.ip_in_scope(host.ip) is False]
+    state.close()
+    for w in result.warnings:
+        print(f"  warning: {w}", file=err)
+    for ip in out_of_scope:
+        print(f"  SCOPE WARNING: {ip} is outside the authorized scope", file=err)
+    print(f"Imported ({args.tool}): "
+          f"{counts['hosts']} hosts, {counts['services']} services, "
+          f"{counts['findings']} findings.", file=out)
+    print(f"  raw copy: raw/{sha[:12]}… (full SHA-256 in the DB)", file=err)
+    return 0
+
+
+def _cmd_scope(args, out: TextIO, err: TextIO) -> int:
+    state = State(args.db)
+    if args.action == "add":
+        if not args.cidr:
+            print("error: 'scope add' needs a CIDR (e.g. 10.10.10.0/24)", file=err)
+            state.close()
+            return 2
+        kind = "deny" if args.deny else "allow"
+        state.add_scope(kind, args.cidr, args.note)
+        print(f"Scope {kind}: {args.cidr}", file=out)
+    else:  # list
+        rows = state.scope()
+        if not rows:
+            print("No scope defined: every imported host is accepted.", file=out)
+        for r in rows:
+            line = f"  [{r['kind']}] {r['cidr']}"
+            if r["note"]:
+                line += f"  ({r['note']})"
+            print(line, file=out)
+    state.close()
+    return 0
+
+
+def _cmd_export(args, out: TextIO, err: TextIO) -> int:
+    import csv
+    state = State(args.db)
+    rows = []
+    for h in state.hosts():
+        svcs = state.services(h["id"])
+        if not svcs:
+            rows.append((h["ip"], h["hostname"] or "", h["os"] or "", "", "", "", ""))
+            continue
+        for s in svcs:
+            rows.append((h["ip"], h["hostname"] or "", h["os"] or "",
+                         s["port"], s["proto"], s["name"] or "", s["version"] or ""))
+    state.close()
+    with open(args.output, "w", newline="", encoding="utf-8") as fh:
+        w = csv.writer(fh)
+        w.writerow(["ip", "hostname", "os", "port", "proto", "service", "version"])
+        w.writerows(rows)
+    print(f"CSV inventory ({len(rows)} rows) written to {args.output}", file=out)
+    return 0
+
+
+def _cmd_show(args, out: TextIO, err: TextIO) -> int:
+    state = State(args.db)
+    hosts = state.hosts()
+    if not hosts:
+        print("No hosts in the state. Import something with 'lanterna import'.", file=out)
+        state.close()
+        return 0
+    for h in hosts:
+        label = h["ip"] + (f" ({h['hostname']})" if h["hostname"] else "")
+        if h["os"]:
+            label += f" — {h['os']}"
+        print(label, file=out)
+        for s in state.services(h["id"]):
+            extra = " ".join(x for x in (s["name"], s["version"]) if x)
+            print(f"    {s['port']}/{s['proto']:<3} {s['state']:<12} {extra}", file=out)
+        for f in state.findings(h["id"]):
+            print(f"    [{f['severity']}] {f['title']}", file=out)
+    state.close()
+    return 0
+
+
+def _cmd_suggest(args, out: TextIO, err: TextIO) -> int:
+    state = State(args.db)
+    hosts = _hosts_with_services(state)
+    if not hosts:
+        print("No hosts: import something first.", file=out)
+        state.close()
+        return 0
+    rules = engine.load_rules(args.rules)
+    suggestions = engine.run(rules, hosts)
+    new = sum(1 for s in suggestions if state.add_suggestion(s))
+
+    # regole di correlazione: ragionano sull'intero stato (riuso creds, PtH, pivot)
+    svc_by_host = {h["id"]: svcs for h, svcs in hosts}
+    creds = [dict(c) for c in state.credentials()]
+    nets = [dict(n) for n in state.networks()]
+    corr = correlate.run([h for h, _ in hosts], svc_by_host, creds, nets)
+    new += sum(1 for s in corr if state.add_suggestion(s))
+
+    exam = getattr(args, "exam", False)
+    if exam:
+        # modalita' esame: l'assistente LLM e' disattivato a prescindere dalla config.
+        # Non dichiaro nulla "approvato": e' l'operatore a verificare le regole correnti.
+        print("== EXAM MODE ==", file=out)
+        print("  LLM assistant disabled. No feature here is 'exam-approved': ALWAYS "
+              "check your exam's current official rules before using it.", file=out)
+        notes = []
+    else:
+        # strato LLM opzionale: aggiunge note, non sostituisce nulla
+        backend = make_backend(_load_backend_name(args.config, err))
+        context = {"hosts": [h for h, _ in hosts]}
+        try:
+            notes = backend.enrich(context)
+        except Exception as exc:  # un backend non deve mai fermare il tool (R2)
+            print(f"lanterna: LLM backend error ({exc}), ignored", file=err)
+            notes = []
+    for n in notes:
+        state.add_suggestion(Suggestion(rule_id="AI", text=n.text, why=n.why, origin="ai"))
+
+    # stampa: prima i passi per-servizio raggruppati per host, poi il chaining
+    rows = state.suggestions()
+
+    def _bucket(r):
+        return "corr" if r["rule_id"].startswith("CORR") else \
+               "msf" if r["rule_id"].startswith("MSF") else "svc"
+
+    for h in hosts:
+        hid = h[0]["id"]
+        hsugg = [r for r in rows if r["host_id"] == hid and _bucket(r) == "svc"]
+        if not hsugg:
+            continue
+        print(f"\n== {h[0]['ip']} ==", file=out)
+        for r in hsugg:
+            tag = "AI (verify)" if r["origin"] == "ai" else r["rule_id"]
+            print(f"  [{tag}] {r['text']}", file=out)
+            print(f"        why: {r['why']}", file=out)
+
+    msf = [r for r in rows if _bucket(r) == "msf"]
+    if msf:
+        print("\n== Metasploit (what to search, to verify) ==", file=out)
+        for r in msf:
+            print(f"  [{r['rule_id']}] {r['text']}", file=out)
+            print(f"        why: {r['why']}", file=out)
+
+    chaining = [r for r in rows if r["rule_id"].startswith("CORR")]
+    if chaining:
+        print("\n== Chaining (easy-to-forget moves) ==", file=out)
+        for r in chaining:
+            print(f"  [{r['rule_id']}] {r['text']}", file=out)
+            print(f"        why: {r['why']}", file=out)
+
+    ai = [r for r in rows if r["origin"] == "ai" and r["host_id"] is None]
+    if ai:
+        print("\n== AI (verify) ==", file=out)
+        for r in ai:
+            print(f"  {r['text']}", file=out)
+    print(f"\n{new} new suggestions.", file=out)
+    state.close()
+    return 0
+
+
+def _cmd_own(args, out: TextIO, err: TextIO) -> int:
+    level = "root" if args.root else "foothold"
+    state = State(args.db)
+    if not state.set_access(args.ip, level):
+        state.upsert_host(Host(ip=args.ip))
+        state.set_access(args.ip, level)
+    state.close()
+    print(f"{args.ip}: accesso = {level}", file=out)
+    return 0
+
+
+def _cmd_cred(args, out: TextIO, err: TextIO) -> int:
+    if not args.user and not args.secret:
+        print("error: at least --user or --secret is required", file=err)
+        return 2
+    state = State(args.db)
+    hid = None
+    if args.host:
+        hid = state.upsert_host(Host(ip=args.host))
+    state.add_credential(
+        Credential(username=args.user, secret=args.secret, kind=args.kind, note=args.note),
+        host_id=hid,
+    )
+    state.close()
+    print("Credenziale registrata.", file=out)
+    return 0
+
+
+def _cmd_net(args, out: TextIO, err: TextIO) -> int:
+    state = State(args.db)
+    hid = state.upsert_host(Host(ip=args.ip))
+    # se vedi la sottorete interna di un host, sei su quell'host: almeno foothold
+    row = next((h for h in state.hosts() if h["ip"] == args.ip), None)
+    if row is not None and row["access"] == "none":
+        state.set_access(args.ip, "foothold")
+    state.add_network(hid, args.cidr, args.note)
+    state.close()
+    print(f"Sottorete {args.cidr} registrata su {args.ip}.", file=out)
+    return 0
+
+
+def _cmd_report(args, out: TextIO, err: TextIO) -> int:
+    state = State(args.db)
+    text = generator.generate(state)
+    state.close()
+    with open(args.output, "w", encoding="utf-8") as fh:
+        fh.write(text)
+    print(f"Report written to {args.output}", file=out)
+    return 0
+
+
+def _cmd_workspace(args, out: TextIO, err: TextIO) -> int:
+    action = args.action
+    needs_name = action in ("create", "use", "purge")
+    if needs_name and not args.name:
+        print(f"error: 'workspace {action}' needs a name", file=err)
+        return 2
+    if action == "create":
+        workspace.create(args.name)
+        print(f"Workspace '{args.name}' created and selected.", file=out)
+        print(f"  data: {workspace.ws_dir(args.name)}", file=err)
+    elif action == "list":
+        cur = workspace.get_current()
+        names = workspace.list_names()
+        if not names:
+            print("No workspaces yet. Create one with 'lanterna workspace create <name>'.",
+                  file=out)
+        for n in names:
+            print(f"  {'*' if n == cur else ' '} {n}", file=out)
+    elif action == "use":
+        if not workspace.exists(args.name):
+            print(f"error: workspace '{args.name}' does not exist", file=err)
+            return 2
+        workspace.set_current(args.name)
+        print(f"Now using workspace '{args.name}'.", file=out)
+    elif action == "purge":
+        if not args.yes:
+            print(f"error: refusing to purge '{args.name}' without --yes "
+                  f"(this deletes its DB, raw files and reports)", file=err)
+            return 2
+        workspace.purge(args.name)
+        print(f"Workspace '{args.name}' purged.", file=out)
+    return 0
+
+
+def _resolve_db(args) -> str:
+    """Il DB da usare: --db esplicito, altrimenti il workspace corrente, altrimenti
+    engagement.db nella cartella corrente (comportamento dell'MVP)."""
+    if getattr(args, "db", None):
+        return args.db
+    cur = workspace.get_current()
+    return str(workspace.ws_db(cur)) if cur else "engagement.db"
+
+
+# --- parser degli argomenti ------------------------------------------------
+
+def build_parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(
+        prog="lanterna",
+        description="Offline assistant for authorized pentests: import, suggest, draft.",
+    )
+    p.add_argument("--version", action="version", version=f"lanterna {__version__}")
+    p.add_argument("--db", default=None,
+                   help="database path (default: the current workspace, else ./engagement.db)")
+    p.add_argument("--config", default=None, help="TOML config file (optional)")
+    p.add_argument("--rules", default=None, help="rules folder (default: the bundled ones)")
+    p.add_argument("--exam", action="store_true",
+                   help="exam mode: disable the LLM assistant and remind you to check the rules")
+    sub = p.add_subparsers(dest="command", required=True)
+
+    pi = sub.add_parser("import", help="import a tool's output into the state")
+    pi.add_argument("file", nargs="?", help="file to import (or use --stdin)")
+    pi.add_argument("--tool", required=True, choices=["nmap", "ffuf", "paste"])
+    pi.add_argument("--stdin", action="store_true", help="read from stdin instead of a file")
+    pi.set_defaults(func=_cmd_import)
+
+    ps = sub.add_parser("show", help="show the current state")
+    ps.set_defaults(func=_cmd_show)
+
+    pg = sub.add_parser("suggest", help="suggest next steps from the state")
+    pg.set_defaults(func=_cmd_suggest)
+
+    po = sub.add_parser("own", help="mark a host as owned (foothold/root)")
+    po.add_argument("ip")
+    po.add_argument("--root", action="store_true", help="root/SYSTEM access instead of foothold")
+    po.set_defaults(func=_cmd_own)
+
+    pc = sub.add_parser("cred", help="record a found credential")
+    pc.add_argument("--user", help="username")
+    pc.add_argument("--secret", help="password/hash/key (stays only in the local DB)")
+    pc.add_argument("--kind", choices=["password", "hash", "key", "token"], default="password")
+    pc.add_argument("--host", help="IP of the host where you found it")
+    pc.add_argument("--note", help="free-text note")
+    pc.set_defaults(func=_cmd_cred)
+
+    pn = sub.add_parser("net", help="record an internal subnet seen from a host you control")
+    pn.add_argument("ip", help="host you control and see the subnet from")
+    pn.add_argument("cidr", help="the internal subnet, e.g. 10.10.20.0/24")
+    pn.add_argument("--note", help="free-text note")
+    pn.set_defaults(func=_cmd_net)
+
+    psc = sub.add_parser("scope", help="define or list the authorized scope (CIDR)")
+    psc.add_argument("action", choices=["add", "list"])
+    psc.add_argument("cidr", nargs="?", help="network in CIDR, e.g. 10.10.10.0/24 (for 'add')")
+    psc.add_argument("--deny", action="store_true", help="mark the network as excluded instead of allowed")
+    psc.add_argument("--note", help="free-text note")
+    psc.set_defaults(func=_cmd_scope)
+
+    pe = sub.add_parser("export", help="export the host/service inventory to CSV")
+    pe.add_argument("-o", "--output", default="inventory.csv", help="CSV file (default inventory.csv)")
+    pe.set_defaults(func=_cmd_export)
+
+    pr = sub.add_parser("report", help="generate a draft Markdown report")
+    pr.add_argument("-o", "--output", default="report.md", help="output file (default report.md)")
+    pr.set_defaults(func=_cmd_report)
+
+    pw = sub.add_parser("workspace", help="manage engagements (one DB per workspace)")
+    pw.add_argument("action", choices=["create", "list", "use", "purge"])
+    pw.add_argument("name", nargs="?", help="workspace name (for create/use/purge)")
+    pw.add_argument("--yes", action="store_true", help="confirm a purge")
+    pw.set_defaults(func=_cmd_workspace)
+    return p
+
+
+def main(argv: Optional[List[str]] = None, out: Optional[TextIO] = None,
+         err: Optional[TextIO] = None) -> int:
+    out = out or sys.stdout
+    err = err or sys.stderr
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    # il DB effettivo dipende dal workspace corrente, se --db non e' esplicito
+    args.db = _resolve_db(args)
+    try:
+        return args.func(args, out, err)
+    except (OSError, ValueError, engine.RuleError) as exc:
+        print(f"error: {exc}", file=err)
+        return 2

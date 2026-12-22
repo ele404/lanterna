@@ -1,0 +1,10 @@
+{
+  "commandline": "ffuf -u http://10.10.10.9/FUZZ -w words.txt -of json -o out.json",
+  "time": "2026-12-22T10:00:00Z",
+  "results": [
+    {"input": {"FUZZ": "admin"}, "url": "http://10.10.10.9/admin", "status": 200, "length": 1536, "words": 120, "lines": 40},
+    {"input": {"FUZZ": "backup"}, "url": "http://10.10.10.9/backup", "status": 301, "length": 0, "words": 1, "lines": 1},
+    {"input": {"FUZZ": "secret"}, "url": "http://10.10.10.9/secret", "status": 403, "length": 277, "words": 20, "lines": 10},
+    {"input": {"FUZZ": "missing"}, "url": "http://10.10.10.9/missing", "status": 404, "length": 12, "words": 2, "lines": 1}
+  ]
+}

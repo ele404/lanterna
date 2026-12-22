@@ -1,0 +1,16 @@
+# Regole SMB (porte 139/445). Solo metodologia su lab autorizzati.
+- id: SMB-ENUM-001
+  level: ejpt
+  when:
+    service.port: {in: [139, 445]}
+  suggest:
+    - text: "enum4linux -a {host.ip}"
+      why: "Broad SMB enumeration: shares, users, OS, domain."
+    - text: "smbclient -L //{host.ip}/ -N"
+      why: "A null session often lists the shares with no credentials."
+    - text: "Check the SMB version; if it is SMBv1, consider MS17-010 (EternalBlue) on authorized labs only."
+      why: "SMBv1 is tied to known remote code execution vulnerabilities."
+  references:
+    - "ejpt-notes: cheatsheets/enumeration.md"
+    - "ejpt-notes: notes/06-system-host-based-attacks.md"
+  tags: [enumeration, smb]

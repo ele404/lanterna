@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "lanterna"
+version = "0.5.0"
+description = "Offline assistant for authorized penetration tests: ingest tool output, suggest next steps, draft a report."
+readme = "README.md"
+requires-python = ">=3.9"
+license = { file = "LICENSE" }
+dependencies = ["PyYAML>=5.1"]
+
+[project.scripts]
+lanterna = "lanterna.cli:main"
+
+[tool.setuptools]
+packages = ["lanterna", "lanterna.ingest", "lanterna.knowledge", "lanterna.llm", "lanterna.report"]
+
+[tool.setuptools.package-data]
+lanterna = ["knowledge/rules/*.yaml"]

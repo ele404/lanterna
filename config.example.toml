@@ -1,0 +1,11 @@
+# Copia in config.toml e passa --config config.toml.
+# config.toml e' ignorato da git (puo' contenere riferimenti a chiavi).
+
+[llm]
+# Backend dello strato LLM opzionale:
+#   none   -> nessun LLM (default, tutto offline e deterministico)
+#   ollama -> modello locale via Ollama (consigliato quando implementato: i dati
+#             restano sulla tua macchina)
+#   api    -> API esterna (SOLO dati sintetici/non sensibili; vedi docs)
+# Nell'MVP ollama e api sono stub: selezionarli non rompe nulla, non producono note.
+backend = "none"

@@ -1,0 +1,38 @@
+# "Cosa cercare su Metasploit, e perche'". Sono CANDIDATI da verificare, non certezze:
+# il match versione->vulnerabilita' e' rumoroso, quindi ogni voce dice come confermare
+# prima di esporsi. Solo lab autorizzati. Nessun exploit viene lanciato dal tool.
+- id: MSF-SMB-ETERNALBLUE
+  level: ejpt
+  when:
+    service.port: {in: [139, 445]}
+  suggest:
+    - text: "SMB on {host.ip}: in msfconsole 'use auxiliary/scanner/smb/smb_ms17_010' (RHOSTS {host.ip}); if vulnerable, 'search type:exploit eternalblue'."
+      why: "EternalBlue candidate (MS17-010 / CVE-2017-0144) on an unpatched Windows SMBv1. The scanner confirms BEFORE launching the exploit, which on a non-vulnerable target can crash the service."
+  references:
+    - "ejpt-notes: notes/04-vulnerability-assessment.md"
+    - "ejpt-notes: notes/06-system-host-based-attacks.md"
+  tags: [metasploit, smb]
+
+- id: MSF-VSFTPD-234
+  level: ejpt
+  when:
+    service.product: {contains: vsftpd}
+    service.version: {contains: "2.3.4"}
+  suggest:
+    - text: "{host.ip} vsftpd 2.3.4: in msfconsole 'search vsftpd'  ->  exploit/unix/ftp/vsftpd_234_backdoor"
+      why: "vsftpd 2.3.4 has a known backdoor (CVE-2011-2523): the version matches, and the search takes you straight to the module."
+  references:
+    - "ejpt-notes: notes/04-vulnerability-assessment.md"
+  tags: [metasploit, ftp]
+
+- id: MSF-SAMBA-USERMAP
+  level: ejpt
+  when:
+    service.product: {contains: Samba}
+    service.version: {contains: "3.0"}
+  suggest:
+    - text: "{host.ip} Samba {service.version}: in msfconsole 'search usermap_script'  ->  exploit/multi/samba/usermap_script"
+      why: "The usermap_script module hits Samba 3.0.20-3.0.25rc3 through the non-default 'username map script' option (CVE-2007-2447, command injection; the CVE itself covers 3.0.0-3.0.25rc3). Check the version is within the module's range."
+  references:
+    - "ejpt-notes: notes/04-vulnerability-assessment.md"
+  tags: [metasploit, smb]

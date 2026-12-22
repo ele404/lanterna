@@ -1,0 +1,11 @@
+# Regole SSH (porta 22).
+- id: SSH-ENUM-001
+  level: ejpt
+  when:
+    service.port: 22
+  suggest:
+    - text: "Note the SSH version ({service.version}) and use the service with credentials found elsewhere."
+      why: "SSH is rarely exploited directly: it matters mostly as an entry point once you already have credentials."
+  references:
+    - "ejpt-notes: notes/03-enumeration.md"
+  tags: [enumeration, ssh]

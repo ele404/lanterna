@@ -1,0 +1,13 @@
+# Regole FTP (porta 21).
+- id: FTP-ANON-001
+  level: ejpt
+  when:
+    service.port: 21
+  suggest:
+    - text: "Try anonymous login on {host.ip}: user 'anonymous', any password."
+      why: "A misconfigured FTP exposes files (sometimes the web root or backups) with no credentials."
+    - text: "nmap --script ftp-anon,ftp-syst -p21 {host.ip}"
+      why: "Checks anonymous login and the version banner in one go."
+  references:
+    - "ejpt-notes: cheatsheets/enumeration.md"
+  tags: [enumeration, ftp]
