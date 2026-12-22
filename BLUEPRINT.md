@@ -248,7 +248,11 @@ doc updated, responsible-use note still accurate. Build in this order.
   report show it. The local CVE/reference store remains. Tests in `test_confidence.py`.)**
 - **P5 — Correlation growth.** §4.5. *Done:* its acceptance test.
 - **P6 — Local LLM layer.** §4.6. Only after the deterministic core is solid, so the tool
-  is proven useful with no model. *Done:* its acceptance test.
+  is proven useful with no model. *Done:* its acceptance test. **(Done — `OllamaBackend`
+  talks to a LOCAL Ollama (localhost:11434) over stdlib urllib, adds `AI (verify)` notes on
+  top of the rules, and degrades to no notes if Ollama is absent or the endpoint is
+  non-local (air-gapped guard, R3). The remote `api` backend stays a disabled stub.
+  Configured via `[llm]` in config.toml. Tests in `test_ollama.py` and `test_llm.py`.)**
 - **P7 — Watch mode.** §4.7. *Done:* a dropped file updates suggestions. **(Done —
   `lanterna watch <dir>` polls a folder, auto-detects the tool per file, imports new or
   changed output and prints the new suggestions; event-driven, Ctrl+C to stop; 4 tests in

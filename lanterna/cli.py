@@ -72,22 +72,29 @@ def _persist_rule_suggestions(state: State, hosts: List[tuple],
     return new
 
 
-def _load_backend_name(config_path: Optional[str], err: TextIO) -> str:
+def _load_llm_config(config_path: Optional[str], err: TextIO) -> dict:
+    """Legge [llm] dal TOML: backend e, per ollama, model/endpoint. Senza config,
+    o in caso di problemi, torna backend 'none' (il tool funziona lo stesso, R2)."""
+    cfg = {"backend": "none"}
     if not config_path:
-        return "none"
+        return cfg
     try:
         import tomllib  # Python 3.11+
     except ModuleNotFoundError:
-        print("lanterna: TOML config needs Python 3.11+, LLM backend = none",
-              file=err)
-        return "none"
+        print("lanterna: TOML config needs Python 3.11+, LLM backend = none", file=err)
+        return cfg
     try:
         with open(config_path, "rb") as fh:
             data = tomllib.load(fh)
-        return str(data.get("llm", {}).get("backend", "none"))
+        llm = data.get("llm", {}) if isinstance(data.get("llm"), dict) else {}
+        cfg["backend"] = str(llm.get("backend", "none"))
+        for key in ("model", "endpoint"):
+            if llm.get(key) is not None:
+                cfg[key] = str(llm[key])
     except (OSError, ValueError) as exc:
         print(f"lanterna: config not readable ({exc}), LLM backend = none", file=err)
-        return "none"
+        return {"backend": "none"}
+    return cfg
 
 
 # --- comandi ---------------------------------------------------------------
@@ -226,8 +233,18 @@ def _cmd_suggest(args, out: TextIO, err: TextIO) -> int:
         notes = []
     else:
         # strato LLM opzionale: aggiunge note, non sostituisce nulla
-        backend = make_backend(_load_backend_name(args.config, err))
-        context = {"hosts": [h for h, _ in hosts]}
+        llm_cfg = _load_llm_config(args.config, err)
+        backend = make_backend(llm_cfg.pop("backend"), **llm_cfg)
+        context = {
+            "hosts": [
+                {"ip": h["ip"], "os": h.get("os"),
+                 "services": [{"port": s["port"], "name": s["name"], "version": s["version"]}
+                              for s in svcs]}
+                for h, svcs in hosts
+            ],
+            "findings": [{"severity": f["severity"], "title": f["title"]}
+                         for f in state.findings()],
+        }
         try:
             notes = backend.enrich(context)
         except Exception as exc:  # un backend non deve mai fermare il tool (R2)

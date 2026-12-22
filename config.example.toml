@@ -2,10 +2,13 @@
 # config.toml e' ignorato da git (puo' contenere riferimenti a chiavi).
 
 [llm]
-# Backend dello strato LLM opzionale:
+# Backend dello strato LLM opzionale (aggiunge note "AI (verify)" sopra le regole,
+# non le sostituisce; se non disponibile, il tool funziona identico senza note):
 #   none   -> nessun LLM (default, tutto offline e deterministico)
-#   ollama -> modello locale via Ollama (consigliato quando implementato: i dati
-#             restano sulla tua macchina)
-#   api    -> API esterna (SOLO dati sintetici/non sensibili; vedi docs)
-# Nell'MVP ollama e api sono stub: selezionarli non rompe nulla, non producono note.
+#   ollama -> modello locale via Ollama: i dati restano sulla tua macchina (R3)
+#   api    -> API esterna: ancora uno stub e disattivata di default (air-gapped, R3)
 backend = "none"
+
+# Solo per ollama. Deve essere un endpoint LOCALE: un host non locale viene ignorato.
+model = "llama3.1"
+endpoint = "http://localhost:11434"

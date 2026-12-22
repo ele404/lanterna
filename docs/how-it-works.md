@@ -76,10 +76,13 @@ The report is always watermarked as a draft for human review.
 ## LLM layer (`llm/`)
 
 Optional and pluggable. `base.LLMBackend` defines the interface; `NullBackend` (the
-default and the only one active in the MVP) returns nothing, which is what makes the
-tool identical with the LLM off. `ollama.py` (local, recommended) and `api.py` are
-documented stubs. An LLM only *adds* notes on top of rule output, labelled
-`AI (verify)`; it never edits or replaces a rule suggestion.
+default) returns nothing, which is what makes the tool identical with the LLM off.
+`ollama.py` is implemented: it talks to a **local** Ollama (localhost:11434) over the
+standard library and adds notes. It refuses a non-local endpoint, so engagement data
+cannot leave the machine (air-gapped, R3), and if Ollama is not running it simply returns
+no notes (R2). `api.py` (a remote API) stays a disabled stub by design. An LLM only
+*adds* notes on top of rule output, labelled `AI (verify)`; it never edits or replaces a
+rule suggestion.
 
 ## A note on parsing untrusted XML
 

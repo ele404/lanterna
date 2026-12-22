@@ -32,10 +32,11 @@ steps from a rule base, and drafts a report. It never touches a target.
 - **Engagement data stays local (R3, R8).** The state database, raw tool output and
   reports hold sensitive data (IPs, versions, sometimes credentials). They are
   git-ignored and live outside the repository. Never commit them.
-- **The optional LLM layer defaults to off.** The local backend (Ollama) keeps data on
-  your machine. A non-local API backend sends data away and free tiers often train on
-  it, so use an external API only with synthetic or non-sensitive data, never on a
-  real engagement.
+- **The optional LLM layer defaults to off and is local-only.** The Ollama backend talks
+  only to a local endpoint (localhost); a non-local endpoint is refused, so engagement
+  data cannot leave the machine (air-gapped, R3). If Ollama is not running the tool
+  behaves exactly as with the LLM off. The remote `api` backend is a disabled stub by
+  design; do not use an external API on a real engagement.
 - **The report is a draft.** Every finding and suggestion must be verified by the
   operator before anything is acted on or delivered.
 

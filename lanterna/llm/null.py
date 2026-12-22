@@ -13,5 +13,9 @@ class NullBackend(LLMBackend):
     name = "none"
     implemented = True
 
+    def __init__(self, **_):
+        # tollera config extra (model/endpoint) cosi' la factory puo' passarla sempre
+        pass
+
     def enrich(self, context: Mapping[str, Any]) -> List[AiNote]:
         return []

@@ -19,15 +19,20 @@ class LlmTests(unittest.TestCase):
             b = make_backend("does-not-exist")
         self.assertIsInstance(b, NullBackend)
 
-    def test_stub_backends_are_marked_unimplemented_and_safe(self):
+    def test_ollama_implemented_and_safe_without_daemon(self):
+        # ollama e' implementato; senza demone in ascolto enrich degrada a [] (R2)
+        b = make_backend("ollama")
+        self.assertTrue(b.implemented)
+        self.assertEqual(b.enrich({"hosts": []}), [])
+
+    def test_api_backend_is_stub(self):
         import contextlib
-        for name in ("ollama", "api"):
-            err = io.StringIO()
-            with contextlib.redirect_stderr(err):
-                b = make_backend(name)
-            self.assertFalse(b.implemented)
-            self.assertEqual(b.enrich({"hosts": []}), [])  # non rompe mai (R2)
-            self.assertIn("stub", err.getvalue())
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            b = make_backend("api")
+        self.assertFalse(b.implemented)
+        self.assertEqual(b.enrich({"hosts": []}), [])  # non rompe mai (R2)
+        self.assertIn("stub", err.getvalue())
 
     def test_base_interface_requires_enrich(self):
         with self.assertRaises(NotImplementedError):
