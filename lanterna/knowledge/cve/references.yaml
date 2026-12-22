@@ -12,8 +12,8 @@
 
 - cve: CVE-2021-42013
   product: Apache
-  version_contains: "2.4.50"
-  summary: "path traversal in Apache httpd 2.4.50, incomplete fix of CVE-2021-41773"
+  version_contains: ["2.4.49", "2.4.50"]
+  summary: "path traversal in Apache httpd 2.4.49 and 2.4.50, the fix for CVE-2021-41773 was incomplete"
   reference: "https://nvd.nist.gov/vuln/detail/CVE-2021-42013"
 
 - cve: CVE-2015-3306
@@ -23,19 +23,19 @@
   reference: "https://nvd.nist.gov/vuln/detail/CVE-2015-3306"
 
 - cve: CVE-2019-15107
-  product: Webmin
-  version_contains: "1.890"
-  summary: "remote code execution in Webmin around 1.890 (verify the affected range)"
+  product: MiniServ   # nmap chiama cosi' il server web di Webmin
+  version_contains: ["1.890", "1.900", "1.910", "1.920"]
+  summary: "command injection in Webmin up to 1.920 (1.890 in its default configuration)"
   reference: "https://nvd.nist.gov/vuln/detail/CVE-2019-15107"
 
 - cve: CVE-2019-10149
   product: Exim
-  version_contains: "4.87"
+  version_contains: ["4.87", "4.88", "4.89", "4.90", "4.91"]
   summary: "remote code execution in Exim 4.87 through 4.91 (verify the exact version)"
   reference: "https://nvd.nist.gov/vuln/detail/CVE-2019-10149"
 
 - cve: CVE-2020-7247
   product: OpenSMTPD
-  version_contains: "6.6.1"
+  version_contains: ["6.6.0", "6.6.1"]
   summary: "remote code execution in OpenSMTPD before 6.6.2 (verify the exact version)"
   reference: "https://nvd.nist.gov/vuln/detail/CVE-2020-7247"

@@ -1,7 +1,12 @@
 """P6: backend LLM locale (Ollama). Niente demone nei test: si prova la logica
 (air-gapped, parsing) con _generate sostituito, e la degradazione a vuoto (R2)."""
 
+import http.server
+import json
+import os
+import threading
 import unittest
+from unittest import mock
 
 from lanterna.llm import ollama
 from lanterna.llm.ollama import OllamaBackend
@@ -48,6 +53,53 @@ class OllamaUnitTests(unittest.TestCase):
         b = OllamaBackend(endpoint="http://localhost:11434")
         b._generate = lambda prompt: ""
         self.assertEqual(b.enrich({"hosts": []}), [])
+
+    def test_parse_keeps_a_leading_ip(self):
+        notes = ollama._parse("1. 10.10.10.5: check SMB signing\n10.10.10.9 runs an old FTP")
+        self.assertEqual([n.text for n in notes],
+                         ["10.10.10.5: check SMB signing", "10.10.10.9 runs an old FTP"])
+
+
+class _FakeOllama(http.server.BaseHTTPRequestHandler):
+    def do_POST(self):
+        body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        self.server.prompt = body["prompt"]
+        known = body["model"] == "ok"
+        data = json.dumps({"response": "- check SMB signing"} if known else {"error": "x"}).encode()
+        self.send_response(200 if known else 404)
+        self.end_headers()
+        self.wfile.write(data)
+
+    def log_message(self, *args):
+        pass
+
+
+class OllamaHttpTests(unittest.TestCase):
+    def setUp(self):
+        self.srv = http.server.HTTPServer(("127.0.0.1", 0), _FakeOllama)
+        threading.Thread(target=self.srv.serve_forever, daemon=True).start()
+        self.addCleanup(self.srv.server_close)
+        self.addCleanup(self.srv.shutdown)
+        self.url = f"http://127.0.0.1:{self.srv.server_port}"
+
+    CTX = {"hosts": [{"ip": "10.0.0.1", "services": [
+        {"port": 80, "name": "http", "product": "Apache httpd", "version": "2.4.49"}]}]}
+
+    def test_real_request_ignores_the_proxy(self):
+        # con un proxy impostato i dati dell'ingaggio uscirebbero dalla macchina
+        with mock.patch.dict(os.environ, {"http_proxy": "http://127.0.0.1:9", "no_proxy": ""}):
+            b = OllamaBackend(model="ok", endpoint=self.url)
+            self.assertEqual([n.text for n in b.enrich(self.CTX)], ["check SMB signing"])
+        self.assertEqual(b.error, "")
+        self.assertIn("80/http Apache httpd 2.4.49", self.srv.prompt)
+
+    def test_failures_say_why(self):
+        b = OllamaBackend(model="qwen2.5:7b", endpoint=self.url)
+        self.assertEqual(b.enrich(self.CTX), [])
+        self.assertIn("ollama pull qwen2.5:7b", b.error)
+        b = OllamaBackend(endpoint="http://127.0.0.1:9")
+        self.assertEqual(b.enrich(self.CTX), [])
+        self.assertIn("not reachable", b.error)
 
 
 if __name__ == "__main__":

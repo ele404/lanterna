@@ -1,19 +1,17 @@
 """Costruisce il report Markdown leggendo lo stato. Niente templating esterno:
 stringhe in Python puro, deterministiche.
 
-Supporta un export SANITIZZATO (sanitize=True): rimuove i segreti memorizzati e
-sostituisce gli identificatori degli host (IP/hostname) con etichette neutre
-(host-1, host-2, ...), cosi' si possono condividere i findings senza esporre dati
-del cliente (R10 data-minimization). Il report resta sempre una BOZZA (R4).
+Con sanitize=True il testo passa da ``sanitize.Sanitizer``: segreti, host, domini e
+utenti diventano etichette neutre (R10). Il report resta sempre una BOZZA (R4).
 """
 
 from __future__ import annotations
 
 from datetime import datetime, timezone
-from typing import Dict, List
+from typing import List
 
-from ..journal import redact_secrets
 from ..state import State
+from .sanitize import Sanitizer, ip_key
 
 _SEV_ORDER = {"critical": 0, "high": 1, "medium": 2, "low": 3, "info": 4}
 
@@ -28,48 +26,24 @@ def _inline(value) -> str:
     return str(value if value is not None else "").replace("\n", " ").strip()
 
 
-def _aliases(hosts) -> Dict[str, str]:
-    """Mappa ogni IP e hostname a un'etichetta neutra stabile (host-1, host-2, ...),
-    in ordine di IP cosi' l'output e' deterministico."""
-    amap: Dict[str, str] = {}
-    for i, h in enumerate(sorted(hosts, key=lambda x: x["ip"]), start=1):
-        label = f"host-{i}"
-        if h["ip"]:
-            amap[h["ip"]] = label
-        if h["hostname"]:
-            amap[h["hostname"]] = label
-    return amap
-
-
-def _scrub(value, aliases: Dict[str, str]) -> str:
-    """Testo libero sanitizzato: prima maschera gli identificatori host noti
-    (chiavi piu' lunghe prima, cosi' 'a.lab.local' vince su 'lab.local'), poi
-    redige i segreti in linea (password=, token=, hash, chiavi AWS, ...)."""
-    text = _inline(value)
-    for key in sorted(aliases, key=len, reverse=True):
-        if key:
-            text = text.replace(key, aliases[key])
-    return redact_secrets(text)
-
-
 def generate(state: State, include_suggestions: bool = True,
              sanitize: bool = False) -> str:
-    hosts = state.hosts()
+    hosts = sorted(state.hosts(), key=lambda h: ip_key(h["ip"]))  # .5 prima di .40
     services = state.services()
     findings = state.findings()
     scope = state.scope()
-    aliases = _aliases(hosts) if sanitize else {}
+    clean = Sanitizer(state) if sanitize else None
 
     def host_title(h) -> str:
         if sanitize:
-            return aliases.get(h["ip"], "host-?")
+            return clean.hosts[h["ip"]]
         title = h["ip"]
         if h["hostname"]:
             title += f" ({h['hostname']})"
         return title
 
     def san(value) -> str:
-        return _scrub(value, aliases) if sanitize else _inline(value)
+        return clean.text(value) if clean else _inline(value)
 
     lines: List[str] = []
     lines.append("# Engagement report (DRAFT)")
@@ -78,9 +52,9 @@ def generate(state: State, include_suggestions: bool = True,
                  "Authorized engagements only.")
     if sanitize:
         lines.append(">")
-        lines.append("> **SANITIZED export** — stored secrets removed and host "
-                     "identifiers (IP/hostname) replaced with neutral labels. "
-                     "Check before sharing outside the engagement.")
+        lines.append("> **SANITIZED export** — stored secrets, IPs, hostnames, domains, emails "
+                     "and known accounts are replaced with neutral labels. Names typed by "
+                     "hand (people, companies) are NOT detected: read it before sharing.")
     lines.append("")
     lines.append(f"Generated: {datetime.now(timezone.utc).isoformat(timespec='seconds')}")
     lines.append("")
@@ -119,7 +93,9 @@ def generate(state: State, include_suggestions: bool = True,
             lines.append("| Port | Proto | Service | Version | State |")
             lines.append("|---|---|---|---|---|")
             for s in svcs:
-                ver = _scrub(s["version"], aliases) if sanitize else s["version"]
+                ver = " ".join(x for x in (s["product"], s["version"]) if x)
+                if clean:
+                    ver = clean.text(ver, versions=True)
                 lines.append(
                     f"| {_cell(s['port'])} | {_cell(s['proto'])} | {_cell(s['name'])} "
                     f"| {_cell(ver)} | {_cell(s['state'])} |"

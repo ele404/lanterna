@@ -15,6 +15,7 @@ e invita a verificare: il match versione->CVE e' indicativo, non una conferma.
 from __future__ import annotations
 
 import pathlib
+import re
 from dataclasses import dataclass
 from typing import Any, List, Optional
 
@@ -35,7 +36,7 @@ class CveError(ValueError):
 class CveRef:
     cve: str
     product: str
-    version_contains: str
+    version_contains: List[str]
     summary: str
     reference: str
 
@@ -52,10 +53,13 @@ def _validate(raw: Any, source: str) -> CveRef:
     for key in _REQUIRED_KEYS:
         if not raw.get(key):
             raise CveError(f"{source}: entry '{raw.get('cve', '?')}' is missing '{key}'")
+    versions = raw["version_contains"]
+    if not isinstance(versions, list):
+        versions = [versions]
     return CveRef(
         cve=str(raw["cve"]).strip(),
         product=str(raw["product"]).strip(),
-        version_contains=str(raw["version_contains"]).strip(),
+        version_contains=[str(v).strip() for v in versions],
         summary=str(raw["summary"]).strip(),
         reference=str(raw["reference"]).strip(),
     )
@@ -80,7 +84,10 @@ def _matches(ref: CveRef, product: Optional[str], version: Optional[str]) -> boo
         return False  # serve sia il prodotto sia la versione: niente match product-only (rumoroso)
     if ref.product.lower() not in product.lower():
         return False
-    return ref.version_contains.lower() in version.lower()
+    # versione intera, non un pezzo: '4.87' non e' '14.87' ne' '4.870'. Una lettera finale
+    # e' una patch (ProFTPD 1.3.5a corregge il CVE di 1.3.5), 'p1' invece resta la stessa.
+    return any(re.search(r"(?<![\d.])" + re.escape(v) + r"(?!\d|[a-z](?:\s|$))", version, re.I)
+               for v in ref.version_contains)
 
 
 def match(hosts: List[tuple], refs: Optional[List[CveRef]] = None) -> List[Suggestion]:

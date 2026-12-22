@@ -42,6 +42,15 @@ _SECRET_PATTERNS = [
      r"\1\2***"),
     # solo --password esplicito: '-p' da solo e' ambiguo (porte di nmap) e lo evitiamo
     (re.compile(r"(?i)(--password)(\s+)(\S+)"), r"\1\2***"),
+    # '-p SEGRETO' solo dopo strumenti in cui -p e' la password (in nmap/ssh e' una porta)
+    (re.compile(r"\b((?:crackmapexec|cme|netexec|nxc|evil-winrm|smbmap|hydra|medusa|sshpass)\b"
+                r"[^|;&]*?\s-p)(\s*)('[^']*'|\"[^\"]*\"|\S+)"), r"\1\2***"),
+    # mysql vuole la password attaccata: -pSEGRETO
+    (re.compile(r"\b((?:mysql\w*|mariadb)\b[^|;&]*?\s-p)('[^']*'|\"[^\"]*\"|\S+)"), r"\1***"),
+    # smbclient/rpcclient: -U utente%password
+    (re.compile(r"(\s-U\s*['\"]?[^\s%'\"]+%)([^\s'\"]+)"), r"\1***"),
+    # utente:password@host (URL, impacket)
+    (re.compile(r"([\w.\\/-]+:)([^\s:@/]+)(@[\w.\[])"), r"\1***\3"),
     (re.compile(r"(?i)(authorization:\s*bearer\s+)(\S+)"), r"\1***"),
     (re.compile(r"\bAKIA[0-9A-Z]{16}\b"), "***AWS_KEY***"),
     (re.compile(r"\b[a-fA-F0-9]{32,}\b"), "***HASH***"),

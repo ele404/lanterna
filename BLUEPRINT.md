@@ -277,14 +277,14 @@ doc updated, responsible-use note still accurate. Build in this order.
   changed output and prints the new suggestions; event-driven, Ctrl+C to stop; 4 tests in
   `test_watch.py`.)**
 - **P8 — Shell hook + sanitized report.** §4.7, §4.8. *Done:* documented and tested.
-  **(Done — `lanterna hook {bash,zsh}` prints a documented preexec/precmd snippet that
-  records each command you run into the journal and prints the single most relevant NEW
-  suggestion via `suggest --oneline` (deterministic, no LLM, silent when nothing is new).
-  The hook only records what the operator typed — it never executes anything — and the
-  snippet says so. `report --sanitized` removes stored secrets (reusing `redact_secrets`)
-  and replaces host IPs/hostnames with stable `host-N` labels; it adds an Authorized-scope
-  section (ranges redacted in sanitized mode) and keeps per-finding confidence and the
-  draft watermark. Tests in `test_report_sanitize.py` and `test_hook.py`.)**
+  **(Done — `lanterna hook {bash,zsh}` prints a snippet that records each typed command
+  (from the shell history in bash, `preexec` in zsh) through `log --hook`, which masks
+  common password arguments, does nothing without a current workspace, and prints the most
+  relevant NEW suggestion. It never executes anything. `report --sanitized` goes through
+  `report/sanitize.py`: stored secrets, IPs, hostnames, domains, emails and known accounts
+  become neutral labels, the scope shows counts only. Names typed by hand are not detected.
+  The bash hook is tested in a real shell; zsh is not. Tests in `test_report_sanitize.py`
+  and `test_hook.py`.)**
 - **P9 (optional) — TUI.** §4.7. Only if there is a real need after using P0–P8.
 
 A web UI/dashboard is **not** on this list. It is the single most expensive thing to build

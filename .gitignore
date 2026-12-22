@@ -2,6 +2,8 @@
 *.db
 engagement.db
 report*.md
+share*.md
+/journal/
 /raw/
 /loot/
 *.ffuf.json

@@ -44,6 +44,19 @@ class CveKbTests(unittest.TestCase):
         out = cvekb.match(_hosts("Apache httpd", None))
         self.assertEqual(out, [])
 
+    def test_whole_version_only(self):
+        self.assertEqual(cvekb.match(_hosts("Exim smtpd", "14.87")), [])
+        self.assertEqual(cvekb.match(_hosts("Exim smtpd", "4.870")), [])
+        self.assertEqual(cvekb.match(_hosts("ProFTPD", "1.3.5a")), [])   # 1.3.5a ha la correzione
+        self.assertEqual(len(cvekb.match(_hosts("OpenSMTPD", "6.6.1p1"))), 1)
+
+    def test_affected_range_and_nmap_product_names(self):
+        # nmap riconosce Webmin come "MiniServ 1.910 (Webmin httpd)"
+        for product, version, cve in (("MiniServ", "1.910", "CVE-2019-15107"),
+                                      ("Exim smtpd", "4.91", "CVE-2019-10149"),
+                                      ("Apache httpd", "2.4.49", "CVE-2021-42013")):
+            self.assertIn(cve, [s.rule_id for s in cvekb.match(_hosts(product, version))])
+
     # --- schema severo ---
 
     def test_forbidden_operational_field_rejected(self):
@@ -73,7 +86,7 @@ class CveKbTests(unittest.TestCase):
         st = State(db)
         hid = st.upsert_host(Host(ip="10.10.10.7"))
         st.upsert_service(hid, Service(port=21, proto="tcp", name="ftp",
-                                       product="ProFTPD", version="1.3.5a"))
+                                       product="ProFTPD", version="1.3.5"))
         st.close()
         out, err = io.StringIO(), io.StringIO()
         rc = main(["--db", db, "suggest"], out=out, err=err)
@@ -87,7 +100,7 @@ class CveKbTests(unittest.TestCase):
         st = State(db)
         hid = st.upsert_host(Host(ip="10.10.10.7"))
         st.upsert_service(hid, Service(port=21, proto="tcp", name="ftp",
-                                       product="ProFTPD", version="1.3.5a"))
+                                       product="ProFTPD", version="1.3.5"))
         st.close()
         main(["--db", db, "suggest"], out=io.StringIO(), err=io.StringIO())
         st = State(db)

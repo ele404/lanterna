@@ -67,6 +67,7 @@ def create(name: str) -> Path:
     percorso del DB. Non crea il DB: lo fa State() alla prima apertura."""
     d = ws_dir(name)
     d.mkdir(parents=True, exist_ok=True)
+    d.chmod(0o700)  # credenziali e output del cliente: solo il proprietario
     set_current(name)
     return ws_db(name)
 

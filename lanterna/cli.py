@@ -90,7 +90,7 @@ def _load_llm_config(config_path: Optional[str], err: TextIO) -> dict:
             data = tomllib.load(fh)
         llm = data.get("llm", {}) if isinstance(data.get("llm"), dict) else {}
         cfg["backend"] = str(llm.get("backend", "none"))
-        for key in ("model", "endpoint"):
+        for key in ("model", "endpoint", "timeout"):
             if llm.get(key) is not None:
                 cfg[key] = str(llm[key])
     except (OSError, ValueError) as exc:
@@ -262,7 +262,7 @@ def _cmd_suggest(args, out: TextIO, err: TextIO) -> int:
         context = {
             "hosts": [
                 {"ip": h["ip"], "os": h.get("os"),
-                 "services": [{"port": s["port"], "name": s["name"], "version": s["version"]}
+                 "services": [{k: s[k] for k in ("port", "name", "product", "version")}
                               for s in svcs]}
                 for h, svcs in hosts
             ],
@@ -271,6 +271,8 @@ def _cmd_suggest(args, out: TextIO, err: TextIO) -> int:
         }
         try:
             notes = backend.enrich(context)
+            if getattr(backend, "error", ""):
+                print(f"lanterna: no AI notes: {backend.error}", file=err)
         except Exception as exc:  # un backend non deve mai fermare il tool (R2)
             print(f"lanterna: LLM backend error ({exc}), ignored", file=err)
             notes = []
@@ -473,7 +475,24 @@ def _cmd_run(args, out: TextIO, err: TextIO) -> int:
     return 0
 
 
+def _log_from_hook(args, out: TextIO, err: TextIO) -> int:
+    """Una riga digitata nella shell: la registra gia' redatta e stampa al massimo un
+    suggerimento. Senza workspace corrente non fa nulla, altrimenti l'hook lascerebbe
+    un engagement.db in ogni cartella in cui apri un terminale."""
+    if not workspace.get_current() or args.command.split()[:1] in ([], ["lanterna"]):
+        return 0
+    state = State(args.db)
+    state.add_journal(command=journal.redact_secrets(args.command), host_ip=None,
+                      purpose=None, tool=None, exit_code=args.exit_code,
+                      stdout_path=None, sha256=journal.sha256_text(""))
+    state.close()
+    args.oneline = True
+    return _cmd_suggest(args, out, err)
+
+
 def _cmd_log(args, out: TextIO, err: TextIO) -> int:
+    if args.hook:
+        return _log_from_hook(args, out, err)
     if args.stdin:
         text = sys.stdin.read()
     elif args.output_file:
@@ -588,43 +607,47 @@ def _cmd_journal(args, out: TextIO, err: TextIO) -> int:
     return 0
 
 
-_HOOK_ZSH = r"""# lanterna shell hook (zsh). Enable with:  eval "$(lanterna hook zsh)"
-# Records each command you run into the lanterna journal and prints the single
-# most relevant NEW suggestion after it. It NEVER executes anything itself; it
-# only records what YOU typed. Mask sensitive args later with: lanterna journal --redact
-# Enable only inside an authorized engagement workspace. Remove the eval line to disable.
-autoload -Uz add-zsh-hook
-_lanterna_preexec() { command lanterna log --command "$1" >/dev/null 2>&1 || true }
-_lanterna_precmd()  { command lanterna suggest --oneline 2>/dev/null || true }
-add-zsh-hook preexec _lanterna_preexec
-add-zsh-hook precmd  _lanterna_precmd
+_HOOK_HEAD = r"""# lanterna shell hook ({sh}). Enable with:  eval "$(lanterna hook {sh})"
+# Records the commands YOU type in the current workspace journal and prints the most
+# relevant NEW suggestion, if any. It NEVER executes anything itself. Common password
+# arguments are masked before saving, but not every form is recognised: with
+# HISTCONTROL=ignorespace (bash) or HIST_IGNORE_SPACE (zsh), start a command with a
+# space to keep it out. With no current workspace it does nothing.
 """
 
-_HOOK_BASH = r"""# lanterna shell hook (bash). Enable with:  eval "$(lanterna hook bash)"
-# Records each command you run into the lanterna journal and prints the single
-# most relevant NEW suggestion after it. It NEVER executes anything itself; it
-# only records what YOU typed. Mask sensitive args later with: lanterna journal --redact
-# Enable only inside an authorized engagement workspace. Remove the eval line to disable.
-_lanterna_last=""
-_lanterna_debug() {
-  # ignora completamento e la riga del prompt stesso
-  [ -n "${COMP_LINE:-}" ] && return
-  [ "$BASH_COMMAND" = "${PROMPT_COMMAND:-}" ] && return
-  _lanterna_last="$BASH_COMMAND"
+# zsh passa a preexec la riga digitata; la registro in precmd, quando c'e' l'esito
+_HOOK_ZSH = _HOOK_HEAD.replace("{sh}", "zsh") + r"""autoload -Uz add-zsh-hook
+_lanterna_cmd=""
+_lanterna_preexec() {
+  _lanterna_cmd="$1"
+  [[ -o hist_ignore_space && "$1" == " "* ]] && _lanterna_cmd=""
 }
-_lanterna_prompt() {
+_lanterna_precmd() {
   local ec=$?
-  if [ -n "$_lanterna_last" ]; then
-    command lanterna log --command "$_lanterna_last" >/dev/null 2>&1 || true
-    _lanterna_last=""
-    command lanterna suggest --oneline 2>/dev/null || true
-  fi
-  return $ec
+  [[ -n "$_lanterna_cmd" ]] && command lanterna log --hook --exit "$ec" --command "$_lanterna_cmd" 2>/dev/null
+  _lanterna_cmd=""
 }
-trap '_lanterna_debug' DEBUG
+add-zsh-hook preexec _lanterna_preexec
+add-zsh-hook precmd _lanterna_precmd
+"""
+
+# bash non ha preexec, e il trap DEBUG vede anche i comandi del prompt (la prima versione
+# registrava solo se stessa). La cronologia invece ha la riga intera, pipe comprese.
+_HOOK_BASH = _HOOK_HEAD.replace("{sh}", "bash") + r"""_lanterna_last=""
+_lanterna_prompt() {
+  local ec=$? line num
+  line="$(HISTTIMEFORMAT= builtin history 1)"
+  read -r num line <<< "$line"
+  # al primo prompt c'e' l'ultimo comando della sessione precedente: non e' da registrare
+  if [ -n "$_lanterna_last" ] && [ "$num" != "$_lanterna_last" ] && [ -n "$line" ]; then
+    command lanterna log --hook --exit "$ec" --command "$line" 2>/dev/null
+  fi
+  _lanterna_last="${num:-0}"
+  return "$ec"
+}
 case "${PROMPT_COMMAND:-}" in
   *_lanterna_prompt*) ;;
-  *) PROMPT_COMMAND="_lanterna_prompt;${PROMPT_COMMAND:-}" ;;
+  *) PROMPT_COMMAND="_lanterna_prompt${PROMPT_COMMAND:+;$PROMPT_COMMAND}" ;;
 esac
 """
 
@@ -705,8 +728,8 @@ def build_parser() -> argparse.ArgumentParser:
     pr = sub.add_parser("report", help="generate a draft Markdown report")
     pr.add_argument("-o", "--output", default="report.md", help="output file (default report.md)")
     pr.add_argument("--sanitized", action="store_true",
-                    help="remove stored secrets and replace host IPs/hostnames with "
-                         "neutral labels, for sharing outside the engagement")
+                    help="replace stored secrets, IPs, hostnames, domains and known accounts "
+                         "with neutral labels (still read it before sharing)")
     pr.set_defaults(func=_cmd_report)
 
     pw = sub.add_parser("workspace", help="manage engagements (one DB per workspace)")
@@ -735,6 +758,7 @@ def build_parser() -> argparse.ArgumentParser:
     plog.add_argument("--exit", type=int, default=0, dest="exit_code", help="the command's exit code")
     plog.add_argument("--output-file", dest="output_file", help="file holding the command's output")
     plog.add_argument("--stdin", action="store_true", help="read the output from stdin")
+    plog.add_argument("--hook", action="store_true", help=argparse.SUPPRESS)
     plog.set_defaults(func=_cmd_log)
 
     pj = sub.add_parser("journal", help="list or search the command journal")

@@ -117,7 +117,7 @@ def run(hosts: List[Mapping], services_by_host: Dict[int, List[Mapping]],
         hn = (h.get("hostname") or "").strip().lower()
         if "." in hn:
             suffix = hn.split(".", 1)[1]
-            if suffix:
+            if "." in suffix:  # "acme.com" ed "example.com" hanno in comune solo ".com"
                 domains.setdefault(suffix, set()).add(h["ip"])
     for suffix, ips in sorted(domains.items()):
         if len(ips) >= 2:
