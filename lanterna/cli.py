@@ -15,7 +15,7 @@ from typing import List, Optional, TextIO
 
 from . import __version__, journal, watch, workspace
 from .ingest import get_parser
-from .knowledge import correlate, engine
+from .knowledge import correlate, cvekb, engine
 from .llm.factory import make_backend
 from .models import CONFIDENCE, Credential, Host, ParseResult, Suggestion
 from .report import generator
@@ -69,6 +69,8 @@ def _persist_rule_suggestions(state: State, hosts: List[tuple],
     nets = [dict(n) for n in state.networks()]
     corr = correlate.run([h for h, _ in hosts], svc_by_host, creds, nets)
     new += [s for s in corr if state.add_suggestion(s)]
+    # KB CVE locale: riferimenti da verificare in base a prodotto+versione dei servizi
+    new += [s for s in cvekb.match(hosts) if state.add_suggestion(s)]
     return new
 
 
@@ -280,7 +282,8 @@ def _cmd_suggest(args, out: TextIO, err: TextIO) -> int:
 
     def _bucket(r):
         return "corr" if r["rule_id"].startswith("CORR") else \
-               "msf" if r["rule_id"].startswith("MSF") else "svc"
+               "msf" if r["rule_id"].startswith("MSF") else \
+               "cve" if r["rule_id"].startswith("CVE-") else "svc"
 
     for h in hosts:
         hid = h[0]["id"]
@@ -297,6 +300,13 @@ def _cmd_suggest(args, out: TextIO, err: TextIO) -> int:
     if msf:
         print("\n== Metasploit (what to search, to verify) ==", file=out)
         for r in msf:
+            print(f"  [{r['rule_id']}] {r['text']}", file=out)
+            print(f"        why: {r['why']}", file=out)
+
+    cve = [r for r in rows if _bucket(r) == "cve"]
+    if cve:
+        print("\n== Known CVE references (verify, do not assume) ==", file=out)
+        for r in cve:
             print(f"  [{r['rule_id']}] {r['text']}", file=out)
             print(f"        why: {r['why']}", file=out)
 

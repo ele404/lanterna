@@ -1,0 +1,41 @@
+# KB CVE/riferimenti: SOLO puntatori a informazione pubblica da VERIFICARE.
+# Nessun exploit, nessun payload, nessun comando (lo schema li vieta, cvekb.py).
+# Ogni voce: cve, product, version_contains, summary (classe di vulnerabilita', non il come),
+# reference (fonte ufficiale NVD). Il match versione->CVE e' indicativo: va confermato.
+# Solo bersagli autorizzati.
+
+- cve: CVE-2021-41773
+  product: Apache
+  version_contains: "2.4.49"
+  summary: "path traversal in Apache httpd 2.4.49 (verify the exact affected build)"
+  reference: "https://nvd.nist.gov/vuln/detail/CVE-2021-41773"
+
+- cve: CVE-2021-42013
+  product: Apache
+  version_contains: "2.4.50"
+  summary: "path traversal in Apache httpd 2.4.50, incomplete fix of CVE-2021-41773"
+  reference: "https://nvd.nist.gov/vuln/detail/CVE-2021-42013"
+
+- cve: CVE-2015-3306
+  product: ProFTPD
+  version_contains: "1.3.5"
+  summary: "mod_copy in ProFTPD 1.3.5 allows unauthenticated file operations"
+  reference: "https://nvd.nist.gov/vuln/detail/CVE-2015-3306"
+
+- cve: CVE-2019-15107
+  product: Webmin
+  version_contains: "1.890"
+  summary: "remote code execution in Webmin around 1.890 (verify the affected range)"
+  reference: "https://nvd.nist.gov/vuln/detail/CVE-2019-15107"
+
+- cve: CVE-2019-10149
+  product: Exim
+  version_contains: "4.87"
+  summary: "remote code execution in Exim 4.87 through 4.91 (verify the exact version)"
+  reference: "https://nvd.nist.gov/vuln/detail/CVE-2019-10149"
+
+- cve: CVE-2020-7247
+  product: OpenSMTPD
+  version_contains: "6.6.1"
+  summary: "remote code execution in OpenSMTPD before 6.6.2 (verify the exact version)"
+  reference: "https://nvd.nist.gov/vuln/detail/CVE-2020-7247"

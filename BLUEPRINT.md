@@ -245,13 +245,18 @@ doc updated, responsible-use note still accurate. Build in this order.
   optional auto-import), `log` (record a command run elsewhere), and `journal`
   (list/search, with `--redact` masking secrets); 9 tests in `test_journal.py`.)**
 - **P4 — Knowledge base & confidence.** §4.4. Grow rules toward OSCP as the operator
-  learns; each addition is a tested rule. *Done:* its acceptance test. **(In progress —
-  findings carry a confidence state (unknown|possible|verified|not_affected); parsers set
-  it (nuclei=possible, ffuf/feroxbuster=verified); `lanterna finding list/set` and the
-  report show it. Also added OSCP-level Active Directory methodology rules (AD-ENUM,
-  AD-ACCOUNTS; suggest-only, with references) and a curated `docs/learning-resources.md`
-  map of free sources (eJPT→OSCP→OSEP) with licenses and the distil-don't-copy rule. The
-  local CVE/reference store remains. Tests in `test_confidence.py` and `test_ad_rules.py`.)**
+  learns; each addition is a tested rule. *Done:* its acceptance test. **(Done — findings
+  carry a confidence state (unknown|possible|verified|not_affected); parsers set it
+  (nuclei=possible, ffuf/feroxbuster=verified); `lanterna finding list/set` and the report
+  show it. Added OSCP-level Active Directory methodology rules (AD-ENUM, AD-ACCOUNTS;
+  suggest-only, with references) and a curated `docs/learning-resources.md` map
+  (eJPT→OSCP→OSEP) with licenses and the distil-don't-copy rule. And a local CVE/reference
+  store (`knowledge/cve/*.yaml` + `cvekb.py`): offline (R3), curated by hand, references
+  only — a strict schema forbids operational fields (command/exploit/payload/module), so
+  each entry points at a CVE and its official source and asks the operator to verify, never
+  how to exploit (R9). It fires on product+version and surfaces as a verify-first CVE
+  section in `suggest` and the report. Growing rules toward OSCP stays ongoing by nature.
+  Tests in `test_confidence.py`, `test_ad_rules.py` and `test_cvekb.py`.)**
 - **P5 — Correlation growth.** §4.5. *Done:* its acceptance test. **(Done — two new
   deterministic cross-host correlations on top of the MVP's reuse / PtH / pivot /
   same-build set: `CORR-SHAREDNAME-001` groups hosts whose hostnames share a domain suffix

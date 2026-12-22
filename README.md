@@ -14,10 +14,11 @@ dozens of others.
 > has started on top of the MVP code. Done so far: **P0** (repo seeded from the MVP),
 > **P1** (workspaces — one DB per engagement), **P3** (command & evidence journal),
 > **P7** (watch mode), **P2** (parsers: feroxbuster, nuclei and enum4linux, on top of
-> nmap/ffuf/pasted text), **P4** (confidence state on findings), **P6** (optional local LLM via
+> nmap/ffuf/pasted text), **P4** (confidence state on findings + local CVE/reference store),
+> **P6** (optional local LLM via
 > Ollama, air-gapped), **P5** (more cross-host correlations: shared domain, recurring
 > account) and **P8** (shell hook + sanitized report), plus OSCP-level Active Directory
-> methodology rules and a curated learning-resources map. 144 tests passing on Python
+> methodology rules and a curated learning-resources map. 153 tests passing on Python
 > 3.9–3.14. The rest follows the milestones in the blueprint. Not a finished product yet.
 
 > **Not an attack tool.** Lanterna runs no scans and no exploits and ships no payloads.
