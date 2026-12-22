@@ -233,7 +233,9 @@ doc updated, responsible-use note still accurate. Build in this order.
   module and `lanterna workspace create/list/use/purge`; one DB per workspace; CLI routes
   the DB to the current workspace when `--db` is omitted; 8 tests in `test_workspace.py`.)**
 - **P2 — More parsers.** §4.2, in the stated priority order, one parser per step. *Done:*
-  each parser's acceptance test.
+  each parser's acceptance test. **(In progress — `feroxbuster` (JSON-lines web discovery)
+  and `nuclei` (JSON-lines findings carrying the severity nuclei assigns) added and
+  auto-detected by watch; `enum4linux` and others remain. Tests in `test_web_parsers.py`.)**
 - **P3 — Command & evidence journal.** §4.3. This is the bridge to the "real-time" feel
   and the highest-value new capability. *Done:* its acceptance test. **(Done — `run`
   (execute the operator's own command, capture output with SHA-256 under the workspace,

@@ -19,7 +19,16 @@ def detect_tool(filename: str, content: str) -> Optional[str]:
     head = content.lstrip()[:200]
     if low.endswith(".xml") or head.startswith("<?xml") or "<nmaprun" in head:
         return "nmap"
-    if low.endswith(".json") or head.startswith("{"):
+    if head.startswith("{") or low.endswith((".json", ".jsonl")):
+        # tutti e tre sono JSON: distinguo dal contenuto (best-effort; --tool e' certo)
+        sample = content[:2000]
+        if "template-id" in sample or "template_id" in sample or (
+                '"severity"' in sample and '"info"' in sample):
+            return "nuclei"
+        if '"results"' in head:                       # ffuf: {"results": [...]}
+            return "ffuf"
+        if '"type"' in sample and '"response"' in sample:
+            return "feroxbuster"
         return "ffuf"
     if low.endswith((".gnmap", ".nmap", ".txt")) or "Nmap scan report" in content[:500]:
         return "paste"

@@ -18,6 +18,9 @@ crashes on messy input: it skips what it cannot read and records a warning.
 
 - `nmap.py` — nmap XML (`nmap -oX`). Preferred: structured and stable.
 - `ffuf.py` — ffuf JSON (`ffuf -of json`). Interesting HTTP results become findings.
+- `feroxbuster.py` — feroxbuster JSON-lines (`--json`). Web content discovery, like ffuf.
+- `nuclei.py` — nuclei JSON-lines (`-jsonl`). Each match becomes a finding, keeping the
+  severity nuclei assigns.
 - `generic.py` — best-effort parse of pasted nmap *text* output. Modest by design.
 
 ## State (`state.py`)

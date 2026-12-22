@@ -1,0 +1,4 @@
+{"type":"response","url":"http://10.10.10.9/admin","status":301,"content_length":0}
+{"type":"response","url":"http://10.10.10.9/login","status":200,"content_length":1024}
+{"type":"response","url":"http://10.10.10.9/nope","status":404,"content_length":12}
+{"type":"statistics","timeouts":0,"requests":3}

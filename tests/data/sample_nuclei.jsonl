@@ -1,0 +1,2 @@
+{"template-id":"apache-detect","info":{"name":"Apache Version Detection","severity":"info"},"host":"http://10.10.10.9:80","matched-at":"http://10.10.10.9/"}
+{"template-id":"CVE-2021-41773","info":{"name":"Apache 2.4.49 Path Traversal","severity":"high"},"host":"10.10.10.9:80","matched-at":"http://10.10.10.9/cgi-bin/.%2e/"}

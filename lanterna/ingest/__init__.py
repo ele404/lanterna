@@ -9,12 +9,14 @@ from __future__ import annotations
 from typing import Callable, Dict
 
 from ..models import ParseResult
-from . import ffuf, generic, nmap
+from . import feroxbuster, ffuf, generic, nmap, nuclei
 
 # nome dello strumento -> funzione di parsing
 PARSERS: Dict[str, Callable[[str], ParseResult]] = {
     "nmap": nmap.parse,
     "ffuf": ffuf.parse,
+    "feroxbuster": feroxbuster.parse,
+    "nuclei": nuclei.parse,
     "paste": generic.parse,
 }
 
