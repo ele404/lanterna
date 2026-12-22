@@ -1,0 +1,7 @@
+# Regole standard di gitleaks, piu' le stringhe finte usate nei test di redazione.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "segreti finti nei test"
+regexes = ["hunter2SECRET", "AKIA1234567890ABCDEF"]
