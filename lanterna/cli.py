@@ -643,7 +643,7 @@ def build_parser() -> argparse.ArgumentParser:
     pi = sub.add_parser("import", help="import a tool's output into the state")
     pi.add_argument("file", nargs="?", help="file to import (or use --stdin)")
     pi.add_argument("--tool", required=True,
-                    choices=["nmap", "ffuf", "feroxbuster", "nuclei", "paste"])
+                    choices=["nmap", "ffuf", "feroxbuster", "nuclei", "enum4linux", "paste"])
     pi.add_argument("--stdin", action="store_true", help="read from stdin instead of a file")
     pi.set_defaults(func=_cmd_import)
 
@@ -711,7 +711,7 @@ def build_parser() -> argparse.ArgumentParser:
     prun.add_argument("command", help='the command to run, quoted, e.g. "nmap -sV 10.10.10.5"')
     prun.add_argument("--host", help="host this command relates to (for the journal)")
     prun.add_argument("--purpose", help="why you ran it")
-    prun.add_argument("--tool", choices=["nmap", "ffuf", "feroxbuster", "nuclei", "paste"],
+    prun.add_argument("--tool", choices=["nmap", "ffuf", "feroxbuster", "nuclei", "enum4linux", "paste"],
                       help="if set, auto-import the output with this parser")
     prun.add_argument("--timeout", type=int, help="seconds before the command is interrupted")
     prun.set_defaults(func=_cmd_run)
@@ -720,7 +720,7 @@ def build_parser() -> argparse.ArgumentParser:
     plog.add_argument("--command", required=True)
     plog.add_argument("--host")
     plog.add_argument("--purpose")
-    plog.add_argument("--tool", choices=["nmap", "ffuf", "feroxbuster", "nuclei", "paste"],
+    plog.add_argument("--tool", choices=["nmap", "ffuf", "feroxbuster", "nuclei", "enum4linux", "paste"],
                       help="if set, auto-import the pasted output with this parser")
     plog.add_argument("--exit", type=int, default=0, dest="exit_code", help="the command's exit code")
     plog.add_argument("--output-file", dest="output_file", help="file holding the command's output")
@@ -730,7 +730,7 @@ def build_parser() -> argparse.ArgumentParser:
     pj = sub.add_parser("journal", help="list or search the command journal")
     pj.add_argument("--query", help="substring to search in the command")
     pj.add_argument("--host")
-    pj.add_argument("--tool", choices=["nmap", "ffuf", "feroxbuster", "nuclei", "paste"])
+    pj.add_argument("--tool", choices=["nmap", "ffuf", "feroxbuster", "nuclei", "enum4linux", "paste"])
     pj.add_argument("--redact", action="store_true", help="mask secrets when showing commands")
     pj.set_defaults(func=_cmd_journal)
 
@@ -739,7 +739,7 @@ def build_parser() -> argparse.ArgumentParser:
                                  "printing new suggestions (Ctrl+C to stop)")
     pwatch.add_argument("dir", help="folder to watch (drop your tool output here)")
     pwatch.add_argument("--tool",
-                        choices=["auto", "nmap", "ffuf", "feroxbuster", "nuclei", "paste"],
+                        choices=["auto", "nmap", "ffuf", "feroxbuster", "nuclei", "enum4linux", "paste"],
                         default="auto",
                         help="parser for every file (default: auto-detect per file)")
     pwatch.add_argument("--interval", type=float, default=2.0, help="seconds between checks")

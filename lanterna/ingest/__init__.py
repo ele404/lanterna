@@ -9,7 +9,7 @@ from __future__ import annotations
 from typing import Callable, Dict
 
 from ..models import ParseResult
-from . import feroxbuster, ffuf, generic, nmap, nuclei
+from . import enum4linux, feroxbuster, ffuf, generic, nmap, nuclei
 
 # nome dello strumento -> funzione di parsing
 PARSERS: Dict[str, Callable[[str], ParseResult]] = {
@@ -17,6 +17,7 @@ PARSERS: Dict[str, Callable[[str], ParseResult]] = {
     "ffuf": ffuf.parse,
     "feroxbuster": feroxbuster.parse,
     "nuclei": nuclei.parse,
+    "enum4linux": enum4linux.parse,
     "paste": generic.parse,
 }
 
