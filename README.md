@@ -12,9 +12,9 @@ dozens of others.
 
 > **Status: early build.** The architecture, rules and roadmap are written, and the build
 > has started on top of the MVP code. Done so far: **P0** (repo seeded from the MVP),
-> **P1** (workspaces — one DB per engagement) and **P3** (command & evidence journal).
-> 84 tests passing on Python 3.9–3.14. The rest follows the milestones in the blueprint.
-> Not a finished product yet.
+> **P1** (workspaces — one DB per engagement), **P3** (command & evidence journal) and
+> **P7** (watch mode). 88 tests passing on Python 3.9–3.14. The rest follows the
+> milestones in the blueprint. Not a finished product yet.
 
 > **Not an attack tool.** Lanterna runs no scans and no exploits and ships no payloads.
 > Everything it prints is text for a human to weigh and run on an authorized target.
@@ -41,6 +41,7 @@ lanterna workspace create acme-ext   # one engagement = one isolated workspace
 lanterna scope add 10.10.10.0/24     # authorized scope (optional, warns on out-of-scope)
 lanterna import --tool nmap scan.xml # routes into the current workspace, no --db needed
 lanterna run "nmap -sV 10.10.10.5" --tool nmap   # runs YOUR command, journals it, imports the output
+lanterna watch ./out                 # stays open: auto-imports new output here and prints new suggestions
 lanterna suggest                     # next steps, each with its reason
 lanterna journal --redact            # review what you ran (secrets masked)
 lanterna report -o report.md

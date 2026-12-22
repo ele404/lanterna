@@ -10,9 +10,10 @@ import argparse
 import hashlib
 import os
 import sys
+import time
 from typing import List, Optional, TextIO
 
-from . import __version__, journal, workspace
+from . import __version__, journal, watch, workspace
 from .ingest import get_parser
 from .knowledge import correlate, engine
 from .llm.factory import make_backend
@@ -54,6 +55,21 @@ def _hosts_with_services(state: State) -> List[tuple]:
         svcs = [dict(s) for s in state.services(h["id"])]
         out.append((hd, svcs))
     return out
+
+
+def _persist_rule_suggestions(state: State, hosts: List[tuple],
+                              rules_dir: Optional[str]) -> list:
+    """Esegue regole per-servizio e correlazioni sull'intero stato, scrive i
+    suggerimenti e restituisce solo quelli NUOVI. Usato da 'suggest' e da 'watch'
+    (un punto solo, cosi' non divergono)."""
+    rules = engine.load_rules(rules_dir)
+    new = [s for s in engine.run(rules, hosts) if state.add_suggestion(s)]
+    svc_by_host = {h["id"]: svcs for h, svcs in hosts}
+    creds = [dict(c) for c in state.credentials()]
+    nets = [dict(n) for n in state.networks()]
+    corr = correlate.run([h for h, _ in hosts], svc_by_host, creds, nets)
+    new += [s for s in corr if state.add_suggestion(s)]
+    return new
 
 
 def _load_backend_name(config_path: Optional[str], err: TextIO) -> str:
@@ -198,16 +214,7 @@ def _cmd_suggest(args, out: TextIO, err: TextIO) -> int:
         print("No hosts: import something first.", file=out)
         state.close()
         return 0
-    rules = engine.load_rules(args.rules)
-    suggestions = engine.run(rules, hosts)
-    new = sum(1 for s in suggestions if state.add_suggestion(s))
-
-    # regole di correlazione: ragionano sull'intero stato (riuso creds, PtH, pivot)
-    svc_by_host = {h["id"]: svcs for h, svcs in hosts}
-    creds = [dict(c) for c in state.credentials()]
-    nets = [dict(n) for n in state.networks()]
-    corr = correlate.run([h for h, _ in hosts], svc_by_host, creds, nets)
-    new += sum(1 for s in corr if state.add_suggestion(s))
+    new = len(_persist_rule_suggestions(state, hosts, args.rules))
 
     exam = getattr(args, "exam", False)
     if exam:
@@ -441,6 +448,53 @@ def _cmd_log(args, out: TextIO, err: TextIO) -> int:
     return 0
 
 
+def _watch_tick(state: State, dirpath: str, seen: dict, default_tool: Optional[str],
+                rules_dir: Optional[str], out: TextIO, err: TextIO) -> tuple:
+    """Un giro di watch: importa i file nuovi/cambiati e stampa i suggerimenti nuovi.
+    Fattorizzato fuori dal loop cosi' e' testabile senza processi infiniti."""
+    changed = watch.scan_new(dirpath, seen)
+    n_files = 0
+    for path, content in changed:
+        tool = default_tool or watch.detect_tool(path, content)
+        if not tool:
+            continue  # non riconosciuto: il watch non indovina
+        result = get_parser(tool)(content)
+        _persist(state, result)
+        state.record_import(tool, f"watch:{os.path.basename(path)}",
+                            sha256=journal.sha256_text(content), raw_path=path)
+        n_files += 1
+        print(f"  + {os.path.basename(path)} ({tool}): {len(result.hosts)} hosts", file=out)
+        for w in result.warnings:
+            print(f"    warning: {w}", file=err)
+    new = []
+    if n_files:
+        new = _persist_rule_suggestions(state, _hosts_with_services(state), rules_dir)
+        for s in new:
+            print(f"    -> [{s.rule_id}] {s.text}", file=out)
+    return n_files, len(new)
+
+
+def _cmd_watch(args, out: TextIO, err: TextIO) -> int:
+    if not os.path.isdir(args.dir):
+        print(f"error: not a directory: {args.dir}", file=err)
+        return 2
+    default_tool = None if args.tool in (None, "auto") else args.tool
+    state = State(args.db)
+    seen: dict = {}
+    print(f"Watching {args.dir} for new tool output (Ctrl+C to stop)…", file=out)
+    try:
+        while True:
+            _watch_tick(state, args.dir, seen, default_tool, args.rules, out, err)
+            if hasattr(out, "flush"):
+                out.flush()
+            time.sleep(args.interval)
+    except KeyboardInterrupt:
+        print("\nStopped.", file=out)
+    finally:
+        state.close()
+    return 0
+
+
 def _cmd_journal(args, out: TextIO, err: TextIO) -> int:
     state = State(args.db)
     rows = state.journal(query=args.query, host=args.host, tool=args.tool)
@@ -555,6 +609,15 @@ def build_parser() -> argparse.ArgumentParser:
     pj.add_argument("--tool", choices=["nmap", "ffuf", "paste"])
     pj.add_argument("--redact", action="store_true", help="mask secrets when showing commands")
     pj.set_defaults(func=_cmd_journal)
+
+    pwatch = sub.add_parser("watch",
+                            help="watch a folder and auto-import new tool output, "
+                                 "printing new suggestions (Ctrl+C to stop)")
+    pwatch.add_argument("dir", help="folder to watch (drop your tool output here)")
+    pwatch.add_argument("--tool", choices=["auto", "nmap", "ffuf", "paste"], default="auto",
+                        help="parser for every file (default: auto-detect per file)")
+    pwatch.add_argument("--interval", type=float, default=2.0, help="seconds between checks")
+    pwatch.set_defaults(func=_cmd_watch)
     return p
 
 

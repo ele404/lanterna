@@ -244,7 +244,10 @@ doc updated, responsible-use note still accurate. Build in this order.
 - **P5 — Correlation growth.** §4.5. *Done:* its acceptance test.
 - **P6 — Local LLM layer.** §4.6. Only after the deterministic core is solid, so the tool
   is proven useful with no model. *Done:* its acceptance test.
-- **P7 — Watch mode.** §4.7. *Done:* a dropped file updates suggestions.
+- **P7 — Watch mode.** §4.7. *Done:* a dropped file updates suggestions. **(Done —
+  `lanterna watch <dir>` polls a folder, auto-detects the tool per file, imports new or
+  changed output and prints the new suggestions; event-driven, Ctrl+C to stop; 4 tests in
+  `test_watch.py`.)**
 - **P8 — Shell hook + sanitized report.** §4.7, §4.8. *Done:* documented and tested.
 - **P9 (optional) — TUI.** §4.7. Only if there is a real need after using P0–P8.
 
