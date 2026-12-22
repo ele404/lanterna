@@ -214,14 +214,36 @@ def _cmd_show(args, out: TextIO, err: TextIO) -> int:
     return 0
 
 
+def _oneline_rank(rule_id: str) -> int:
+    # per l'hook: prima le correlazioni (i legami "sovra-umani"), poi Metasploit, poi il resto
+    if rule_id.startswith("CORR"):
+        return 0
+    if rule_id.startswith("MSF"):
+        return 1
+    return 2
+
+
 def _cmd_suggest(args, out: TextIO, err: TextIO) -> int:
     state = State(args.db)
+    oneline = getattr(args, "oneline", False)
     hosts = _hosts_with_services(state)
     if not hosts:
-        print("No hosts: import something first.", file=out)
+        if not oneline:  # l'hook resta silenzioso quando non c'e' nulla
+            print("No hosts: import something first.", file=out)
         state.close()
         return 0
-    new = len(_persist_rule_suggestions(state, hosts, args.rules))
+    new_list = _persist_rule_suggestions(state, hosts, args.rules)
+    new = len(new_list)
+
+    if oneline:
+        # modalita' hook: solo i NUOVI suggerimenti deterministici (niente LLM),
+        # una riga sola col piu' rilevante; niente output se non c'e' nulla di nuovo.
+        if new_list:
+            top = sorted(new_list, key=lambda s: _oneline_rank(s.rule_id))[0]
+            text = top.text if len(top.text) <= 100 else top.text[:97] + "..."
+            print(f"lanterna: [{top.rule_id}] {text}", file=out)
+        state.close()
+        return 0
 
     exam = getattr(args, "exam", False)
     if exam:
@@ -338,11 +360,12 @@ def _cmd_net(args, out: TextIO, err: TextIO) -> int:
 
 def _cmd_report(args, out: TextIO, err: TextIO) -> int:
     state = State(args.db)
-    text = generator.generate(state)
+    text = generator.generate(state, sanitize=getattr(args, "sanitized", False))
     state.close()
     with open(args.output, "w", encoding="utf-8") as fh:
         fh.write(text)
-    print(f"Report written to {args.output}", file=out)
+    kind = "Sanitized report" if getattr(args, "sanitized", False) else "Report"
+    print(f"{kind} written to {args.output}", file=out)
     return 0
 
 
@@ -555,6 +578,52 @@ def _cmd_journal(args, out: TextIO, err: TextIO) -> int:
     return 0
 
 
+_HOOK_ZSH = r"""# lanterna shell hook (zsh). Enable with:  eval "$(lanterna hook zsh)"
+# Records each command you run into the lanterna journal and prints the single
+# most relevant NEW suggestion after it. It NEVER executes anything itself; it
+# only records what YOU typed. Mask sensitive args later with: lanterna journal --redact
+# Enable only inside an authorized engagement workspace. Remove the eval line to disable.
+autoload -Uz add-zsh-hook
+_lanterna_preexec() { command lanterna log --command "$1" >/dev/null 2>&1 || true }
+_lanterna_precmd()  { command lanterna suggest --oneline 2>/dev/null || true }
+add-zsh-hook preexec _lanterna_preexec
+add-zsh-hook precmd  _lanterna_precmd
+"""
+
+_HOOK_BASH = r"""# lanterna shell hook (bash). Enable with:  eval "$(lanterna hook bash)"
+# Records each command you run into the lanterna journal and prints the single
+# most relevant NEW suggestion after it. It NEVER executes anything itself; it
+# only records what YOU typed. Mask sensitive args later with: lanterna journal --redact
+# Enable only inside an authorized engagement workspace. Remove the eval line to disable.
+_lanterna_last=""
+_lanterna_debug() {
+  # ignora completamento e la riga del prompt stesso
+  [ -n "${COMP_LINE:-}" ] && return
+  [ "$BASH_COMMAND" = "${PROMPT_COMMAND:-}" ] && return
+  _lanterna_last="$BASH_COMMAND"
+}
+_lanterna_prompt() {
+  local ec=$?
+  if [ -n "$_lanterna_last" ]; then
+    command lanterna log --command "$_lanterna_last" >/dev/null 2>&1 || true
+    _lanterna_last=""
+    command lanterna suggest --oneline 2>/dev/null || true
+  fi
+  return $ec
+}
+trap '_lanterna_debug' DEBUG
+case "${PROMPT_COMMAND:-}" in
+  *_lanterna_prompt*) ;;
+  *) PROMPT_COMMAND="_lanterna_prompt;${PROMPT_COMMAND:-}" ;;
+esac
+"""
+
+
+def _cmd_hook(args, out: TextIO, err: TextIO) -> int:
+    print(_HOOK_ZSH if args.shell == "zsh" else _HOOK_BASH, file=out)
+    return 0
+
+
 # --- parser degli argomenti ------------------------------------------------
 
 def build_parser() -> argparse.ArgumentParser:
@@ -582,6 +651,9 @@ def build_parser() -> argparse.ArgumentParser:
     ps.set_defaults(func=_cmd_show)
 
     pg = sub.add_parser("suggest", help="suggest next steps from the state")
+    pg.add_argument("--oneline", action="store_true",
+                    help="print only the single most relevant NEW suggestion on one line "
+                         "(deterministic, no LLM); used by the shell hook")
     pg.set_defaults(func=_cmd_suggest)
 
     po = sub.add_parser("own", help="mark a host as owned (foothold/root)")
@@ -622,6 +694,9 @@ def build_parser() -> argparse.ArgumentParser:
 
     pr = sub.add_parser("report", help="generate a draft Markdown report")
     pr.add_argument("-o", "--output", default="report.md", help="output file (default report.md)")
+    pr.add_argument("--sanitized", action="store_true",
+                    help="remove stored secrets and replace host IPs/hostnames with "
+                         "neutral labels, for sharing outside the engagement")
     pr.set_defaults(func=_cmd_report)
 
     pw = sub.add_parser("workspace", help="manage engagements (one DB per workspace)")
@@ -669,6 +744,12 @@ def build_parser() -> argparse.ArgumentParser:
                         help="parser for every file (default: auto-detect per file)")
     pwatch.add_argument("--interval", type=float, default=2.0, help="seconds between checks")
     pwatch.set_defaults(func=_cmd_watch)
+
+    phook = sub.add_parser("hook",
+                           help="print a shell snippet (bash/zsh) that records your "
+                                "commands in the journal and shows a one-line suggestion")
+    phook.add_argument("shell", choices=["bash", "zsh"], help="which shell")
+    phook.set_defaults(func=_cmd_hook)
     return p
 
 

@@ -14,10 +14,11 @@ dozens of others.
 > has started on top of the MVP code. Done so far: **P0** (repo seeded from the MVP),
 > **P1** (workspaces — one DB per engagement), **P3** (command & evidence journal),
 > **P7** (watch mode), **P2** (parsers: feroxbuster and nuclei, on top of nmap/ffuf/
-> pasted text), **P4** (confidence state on findings) and **P6** (optional local LLM via
-> Ollama, air-gapped), plus OSCP-level Active Directory methodology rules and a curated
-> learning-resources map. 114 tests passing on Python 3.9–3.14. The rest follows the
-> milestones in the blueprint. Not a finished product yet.
+> pasted text), **P4** (confidence state on findings), **P6** (optional local LLM via
+> Ollama, air-gapped), **P5** (more cross-host correlations: shared domain, recurring
+> account) and **P8** (shell hook + sanitized report), plus OSCP-level Active Directory
+> methodology rules and a curated learning-resources map. 134 tests passing on Python
+> 3.9–3.14. The rest follows the milestones in the blueprint. Not a finished product yet.
 
 > **Not an attack tool.** Lanterna runs no scans and no exploits and ships no payloads.
 > Everything it prints is text for a human to weigh and run on an authorized target.
@@ -48,7 +49,15 @@ lanterna watch ./out                 # stays open: auto-imports new output here 
 lanterna suggest                     # next steps, each with its reason
 lanterna journal --redact            # review what you ran (secrets masked)
 lanterna report -o report.md
+lanterna report --sanitized -o share.md   # same report with secrets removed and hosts anonymised
 lanterna workspace purge acme-ext --yes   # deletes the engagement's DB, raw and reports
+```
+
+Optional "copilot" feel — have the shell record your commands and print one suggestion
+after each (deterministic, never executes anything; disable by removing the line):
+
+```bash
+eval "$(lanterna hook zsh)"    # or: eval "$(lanterna hook bash)"  — add to ~/.zshrc / ~/.bashrc
 ```
 
 Each workspace lives under `$LANTERNA_HOME` (default `~/.local/share/lanterna/`) with its
