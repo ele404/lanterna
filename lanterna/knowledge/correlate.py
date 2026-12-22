@@ -111,4 +111,41 @@ def run(hosts: List[Mapping], services_by_host: Dict[int, List[Mapping]],
                 host_id=None,
             ))
 
+    # 6. Stesso dominio: host con hostname che condividono un suffisso = stesso ambiente AD
+    domains: Dict[str, set] = {}
+    for h in hosts:
+        hn = (h.get("hostname") or "").strip().lower()
+        if "." in hn:
+            suffix = hn.split(".", 1)[1]
+            if suffix:
+                domains.setdefault(suffix, set()).add(h["ip"])
+    for suffix, ips in sorted(domains.items()):
+        if len(ips) >= 2:
+            out.append(Suggestion(
+                rule_id="CORR-SHAREDNAME-001",
+                text=f"Hosts share the domain '{suffix}': {', '.join(sorted(ips))}. Treat "
+                     f"them as one AD environment: enumerate the domain and map trusts and "
+                     f"privilege paths across all of them, not host by host.",
+                why="Hostnames under the same domain usually mean one Active Directory: the "
+                    "way in is often a relationship between hosts, not a single box.",
+                host_id=None,
+            ))
+
+    # 7. Stesso account su piu' host: probabile account condiviso/di dominio, da prioritizzare
+    users_hosts: Dict[str, set] = {}
+    for c in creds_users:
+        if c.get("host_id"):
+            users_hosts.setdefault(c["username"], set()).add(c["host_id"])
+    for user, hids in sorted(users_hosts.items()):
+        if len(hids) >= 2:
+            out.append(Suggestion(
+                rule_id="CORR-CREDUSER-001",
+                text=f"The account '{user}' shows up on {len(hids)} hosts. If it is a domain "
+                     f"account its reach is probably wider: check where else it authenticates "
+                     f"and whether it is privileged (local admin / Domain Admin).",
+                why="An account seen on several hosts is often shared or a domain account, and "
+                    "one such account is frequently the shortest path to wider access.",
+                host_id=None,
+            ))
+
     return out

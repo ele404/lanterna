@@ -249,7 +249,15 @@ doc updated, responsible-use note still accurate. Build in this order.
   AD-ACCOUNTS; suggest-only, with references) and a curated `docs/learning-resources.md`
   map of free sources (eJPT→OSCP→OSEP) with licenses and the distil-don't-copy rule. The
   local CVE/reference store remains. Tests in `test_confidence.py` and `test_ad_rules.py`.)**
-- **P5 — Correlation growth.** §4.5. *Done:* its acceptance test.
+- **P5 — Correlation growth.** §4.5. *Done:* its acceptance test. **(Done — two new
+  deterministic cross-host correlations on top of the MVP's reuse / PtH / pivot /
+  same-build set: `CORR-SHAREDNAME-001` groups hosts whose hostnames share a domain suffix
+  (same AD environment → enumerate the domain, map trusts, not host-by-host) and
+  `CORR-CREDUSER-001` flags an account seen on ≥2 hosts (likely shared/domain account →
+  check reach and privilege). Both have a stable id + `why`, fire only on ≥2 distinct
+  hosts, and stay silent on empty/single-host state. The "service version shared by N
+  hosts" case from §4.5 was already covered by `CORR-SAMEBUILD-001` in the MVP. Tests in
+  `test_correlate_p5.py`.)**
 - **P6 — Local LLM layer.** §4.6. Only after the deterministic core is solid, so the tool
   is proven useful with no model. *Done:* its acceptance test. **(Done — `OllamaBackend`
   talks to a LOCAL Ollama (localhost:11434) over stdlib urllib, adds `AI (verify)` notes on
