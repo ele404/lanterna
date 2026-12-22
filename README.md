@@ -15,7 +15,8 @@ dozens of others.
 > **P1** (workspaces — one DB per engagement), **P3** (command & evidence journal),
 > **P7** (watch mode), **P2** (parsers: feroxbuster and nuclei, on top of nmap/ffuf/
 > pasted text), **P4** (confidence state on findings) and **P6** (optional local LLM via
-> Ollama, air-gapped). 109 tests passing on Python 3.9–3.14. The rest follows the
+> Ollama, air-gapped), plus OSCP-level Active Directory methodology rules and a curated
+> learning-resources map. 114 tests passing on Python 3.9–3.14. The rest follows the
 > milestones in the blueprint. Not a finished product yet.
 
 > **Not an attack tool.** Lanterna runs no scans and no exploits and ships no payloads.
@@ -58,6 +59,8 @@ own database and hashed raw copies; nothing leaves the machine.
 - [BLUEPRINT.md](BLUEPRINT.md) — identity, non-negotiable rules, architecture, modules,
   and the milestone-by-milestone build order, written to be followed step by step.
 - [docs/positioning.md](docs/positioning.md) — the 2026 landscape and Lanterna's niche.
+- [docs/learning-resources.md](docs/learning-resources.md) — curated free sources
+  (eJPT→OSCP→OSEP), their licenses, and how to turn them into rules without copying.
 
 ## License
 

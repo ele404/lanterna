@@ -245,7 +245,10 @@ doc updated, responsible-use note still accurate. Build in this order.
   learns; each addition is a tested rule. *Done:* its acceptance test. **(In progress —
   findings carry a confidence state (unknown|possible|verified|not_affected); parsers set
   it (nuclei=possible, ffuf/feroxbuster=verified); `lanterna finding list/set` and the
-  report show it. The local CVE/reference store remains. Tests in `test_confidence.py`.)**
+  report show it. Also added OSCP-level Active Directory methodology rules (AD-ENUM,
+  AD-ACCOUNTS; suggest-only, with references) and a curated `docs/learning-resources.md`
+  map of free sources (eJPT→OSCP→OSEP) with licenses and the distil-don't-copy rule. The
+  local CVE/reference store remains. Tests in `test_confidence.py` and `test_ad_rules.py`.)**
 - **P5 — Correlation growth.** §4.5. *Done:* its acceptance test.
 - **P6 — Local LLM layer.** §4.6. Only after the deterministic core is solid, so the tool
   is proven useful with no model. *Done:* its acceptance test. **(Done — `OllamaBackend`

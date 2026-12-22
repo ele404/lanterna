@@ -1,0 +1,27 @@
+# Regole Active Directory (porte LDAP/Kerberos). SOLO metodologia, lab autorizzati:
+# nessun payload, nessun comando d'attacco. Si indica COSA guardare e PERCHE', e si
+# rimanda alle fonti (vedi docs/learning-resources.md). Sono candidati da verificare.
+- id: AD-ENUM-001
+  level: oscp
+  when:
+    service.port: {in: [88, 389, 636, 3268, 3269]}
+  suggest:
+    - text: "LDAP/Kerberos on {host.ip}: likely a domain controller. Enumerate the domain (users, groups, trusts) and map the privilege paths with BloodHound before attacking anything."
+      why: "On Active Directory the route to Domain Admin is usually a chain of misconfigurations and ACLs, not a single exploit. Map it first, then decide where to push."
+  references:
+    - "The Hacker Recipes: Active Directory / Reconnaissance"
+    - "Orange Cyberdefense: AD pentest mindmap"
+    - "ejpt-notes: notes/06-system-host-based-attacks.md"
+  tags: [enumeration, active-directory]
+
+- id: AD-ACCOUNTS-001
+  level: oscp
+  when:
+    service.port: {in: [88, 389, 636, 3268]}
+  suggest:
+    - text: "Check {host.ip}'s domain for accounts with an SPN (Kerberoastable) and for AS-REP-roastable accounts; any tickets you get are cracked offline, on authorized labs only."
+      why: "Service and legacy accounts often have weak passwords: these are among the most common OSCP/OSEP paths and need no exploit code, only a weak password to fall."
+  references:
+    - "The Hacker Recipes: Active Directory / Kerberos"
+    - "ired.team: Active Directory & Kerberos abuse"
+  tags: [active-directory, credentials]
