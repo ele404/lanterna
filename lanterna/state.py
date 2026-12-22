@@ -81,6 +81,7 @@ CREATE TABLE IF NOT EXISTS findings (
   evidence    TEXT,
   source      TEXT,
   status      TEXT DEFAULT 'open',
+  confidence  TEXT DEFAULT 'unknown',   -- unknown | possible | verified | not_affected
   created_at  TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS credentials (
@@ -139,6 +140,9 @@ class State:
             self.conn.execute("ALTER TABLE imports ADD COLUMN sha256 TEXT")
         if "raw_path" not in icols:
             self.conn.execute("ALTER TABLE imports ADD COLUMN raw_path TEXT")
+        fcols = {r["name"] for r in self.conn.execute("PRAGMA table_info(findings)")}
+        if "confidence" not in fcols:
+            self.conn.execute("ALTER TABLE findings ADD COLUMN confidence TEXT DEFAULT 'unknown'")
 
     def close(self) -> None:
         self.conn.close()
@@ -193,13 +197,28 @@ class State:
         # UNIQUE(host_id, title): un finding ripetuto dallo stesso import non si duplica
         self.conn.execute(
             """INSERT INTO findings(host_id, service_id, severity, title, description,
-                                    evidence, source, status, created_at)
-               VALUES(?,?,?,?,?,?,?,?,?)
+                                    evidence, source, status, confidence, created_at)
+               VALUES(?,?,?,?,?,?,?,?,?,?)
                ON CONFLICT DO NOTHING""",
             (host_id, service_id, finding.severity, finding.title, finding.description,
-             finding.evidence, finding.source, finding.status, _now()),
+             finding.evidence, finding.source, finding.status,
+             getattr(finding, "confidence", "unknown"), _now()),
         )
         self.conn.commit()
+
+    def set_finding_confidence(self, finding_id: int, confidence: str) -> bool:
+        """Imposta lo stato di conferma di un finding. True se l'id esiste."""
+        cur = self.conn.execute(
+            "UPDATE findings SET confidence=? WHERE id=?", (confidence, finding_id),
+        )
+        self.conn.commit()
+        return cur.rowcount > 0
+
+    def findings_with_host(self) -> List[sqlite3.Row]:
+        return self.conn.execute(
+            "SELECT f.*, h.ip AS host_ip FROM findings f "
+            "LEFT JOIN hosts h ON h.id = f.host_id ORDER BY f.id"
+        ).fetchall()
 
     def set_access(self, ip: str, level: str) -> bool:
         """Segna quanto un host e' 'in mano' (none|foothold|root). True se l'host esiste."""

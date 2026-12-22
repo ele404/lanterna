@@ -13,9 +13,10 @@ dozens of others.
 > **Status: early build.** The architecture, rules and roadmap are written, and the build
 > has started on top of the MVP code. Done so far: **P0** (repo seeded from the MVP),
 > **P1** (workspaces — one DB per engagement), **P3** (command & evidence journal),
-> **P7** (watch mode) and **P2** (parsers: feroxbuster and nuclei, on top of nmap/ffuf/
-> pasted text). 95 tests passing on Python 3.9–3.14. The rest follows the milestones in
-> the blueprint. Not a finished product yet.
+> **P7** (watch mode), **P2** (parsers: feroxbuster and nuclei, on top of nmap/ffuf/
+> pasted text) and **P4** (confidence state on findings). 102 tests passing on
+> Python 3.9–3.14. The rest follows the milestones in the blueprint. Not a finished
+> product yet.
 
 > **Not an attack tool.** Lanterna runs no scans and no exploits and ships no payloads.
 > Everything it prints is text for a human to weigh and run on an authorized target.

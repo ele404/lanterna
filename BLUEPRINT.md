@@ -242,7 +242,10 @@ doc updated, responsible-use note still accurate. Build in this order.
   optional auto-import), `log` (record a command run elsewhere), and `journal`
   (list/search, with `--redact` masking secrets); 9 tests in `test_journal.py`.)**
 - **P4 — Knowledge base & confidence.** §4.4. Grow rules toward OSCP as the operator
-  learns; each addition is a tested rule. *Done:* its acceptance test.
+  learns; each addition is a tested rule. *Done:* its acceptance test. **(In progress —
+  findings carry a confidence state (unknown|possible|verified|not_affected); parsers set
+  it (nuclei=possible, ffuf/feroxbuster=verified); `lanterna finding list/set` and the
+  report show it. The local CVE/reference store remains. Tests in `test_confidence.py`.)**
 - **P5 — Correlation growth.** §4.5. *Done:* its acceptance test.
 - **P6 — Local LLM layer.** §4.6. Only after the deterministic core is solid, so the tool
   is proven useful with no model. *Done:* its acceptance test.

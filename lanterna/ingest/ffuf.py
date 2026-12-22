@@ -70,6 +70,7 @@ def parse(raw: str) -> ParseResult:
                 + (f", length {length}" if length is not None else ""),
                 evidence=url,
                 source="ffuf",
+                confidence="verified",   # il percorso ha risposto: fatto osservato
                 host_ip=host,
             )
         )

@@ -69,7 +69,9 @@ def generate(state: State, include_suggestions: bool = True) -> str:
             lines.append("### Findings")
             lines.append("")
             for f in hf:
-                lines.append(f"- **[{f['severity'].upper()}] {_inline(f['title'])}**")
+                conf = f["confidence"] if "confidence" in f.keys() else "unknown"
+                lines.append(f"- **[{f['severity'].upper()}] {_inline(f['title'])}**"
+                             f" — confidence: {conf}")
                 if f["description"]:
                     lines.append(f"  - {_inline(f['description'])}")
             lines.append("")

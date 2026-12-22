@@ -68,6 +68,7 @@ def parse(raw: str) -> ParseResult:
                 description=f"nuclei matched {matched}",
                 evidence=str(matched) if matched else None,
                 source="nuclei",
+                confidence="possible",   # un match dello scanner: da verificare
                 host_ip=host,
             )
         )

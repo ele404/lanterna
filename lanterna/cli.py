@@ -17,7 +17,7 @@ from . import __version__, journal, watch, workspace
 from .ingest import get_parser
 from .knowledge import correlate, engine
 from .llm.factory import make_backend
-from .models import Credential, Host, ParseResult, Suggestion
+from .models import CONFIDENCE, Credential, Host, ParseResult, Suggestion
 from .report import generator
 from .state import State
 
@@ -495,6 +495,31 @@ def _cmd_watch(args, out: TextIO, err: TextIO) -> int:
     return 0
 
 
+def _cmd_finding(args, out: TextIO, err: TextIO) -> int:
+    state = State(args.db)
+    if args.action == "list":
+        rows = state.findings_with_host()
+        if not rows:
+            print("No findings.", file=out)
+        for r in rows:
+            host = f"  host={r['host_ip']}" if r["host_ip"] else ""
+            print(f"  #{r['id']} [{r['severity']}] ({r['confidence']}) {r['title']}{host}",
+                  file=out)
+    else:  # set
+        if args.id is None or not args.value:
+            print("error: 'finding set' needs an id and a confidence "
+                  f"({'|'.join(CONFIDENCE)})", file=err)
+            state.close()
+            return 2
+        if not state.set_finding_confidence(args.id, args.value):
+            print(f"error: no finding with id {args.id}", file=err)
+            state.close()
+            return 2
+        print(f"Finding #{args.id} confidence = {args.value}", file=out)
+    state.close()
+    return 0
+
+
 def _cmd_journal(args, out: TextIO, err: TextIO) -> int:
     state = State(args.db)
     rows = state.journal(query=args.query, host=args.host, tool=args.tool)
@@ -571,6 +596,12 @@ def build_parser() -> argparse.ArgumentParser:
     pe = sub.add_parser("export", help="export the host/service inventory to CSV")
     pe.add_argument("-o", "--output", default="inventory.csv", help="CSV file (default inventory.csv)")
     pe.set_defaults(func=_cmd_export)
+
+    pf = sub.add_parser("finding", help="list findings or set a finding's confidence")
+    pf.add_argument("action", choices=["list", "set"])
+    pf.add_argument("id", nargs="?", type=int, help="finding id (for set)")
+    pf.add_argument("value", nargs="?", choices=CONFIDENCE, help="confidence (for set)")
+    pf.set_defaults(func=_cmd_finding)
 
     pr = sub.add_parser("report", help="generate a draft Markdown report")
     pr.add_argument("-o", "--output", default="report.md", help="output file (default report.md)")

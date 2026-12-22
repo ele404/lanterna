@@ -37,8 +37,13 @@ class Finding:
     evidence: Optional[str] = None
     source: Optional[str] = None
     status: str = "open"
+    # quanto e' confermato: unknown | possible | verified | not_affected
+    confidence: str = "unknown"
     # host a cui si riferisce, per IP: il parser non conosce gli id del DB
     host_ip: Optional[str] = None
+
+
+CONFIDENCE = ("unknown", "possible", "verified", "not_affected")
 
 
 @dataclass
