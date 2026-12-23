@@ -279,8 +279,9 @@ def _cmd_suggest(args, out: TextIO, err: TextIO) -> int:
         except Exception as exc:  # un backend non deve mai fermare il tool (R2)
             print(f"lanterna: LLM backend error ({exc}), ignored", file=err)
             notes = []
-    if notes:
-        state.replace_ai_notes([Suggestion(rule_id="AI", text=n.text, why=n.why, origin="ai") for n in notes])
+    # le note AI valgono per QUESTA run: col modello spento, in modalita' esame o se non ha
+    # aggiunto nulla, la sezione sparisce invece di mostrare i resti di una run precedente
+    state.replace_ai_notes([Suggestion(rule_id="AI", text=n.text, why=n.why, origin="ai") for n in notes])
 
     # stampa: prima i passi per-servizio raggruppati per host, poi il chaining
     rows = state.suggestions()

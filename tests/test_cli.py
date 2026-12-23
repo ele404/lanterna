@@ -73,6 +73,21 @@ class CliTests(unittest.TestCase):
         code, out, _ = self.run_cli(["suggest"])
         self.assertNotIn("AI (verify)", out)
 
+    def test_model_off_suggest_drops_stale_ai_notes(self):
+        # una run precedente col modello ha lasciato una nota AI nel DB; ora il modello e'
+        # spento (backend 'none' di default): la sezione AI non deve ricomparire vecchia
+        from lanterna.models import Suggestion
+        from lanterna.state import State
+        self.run_cli(["import", "--tool", "nmap", str(DATA / "sample_nmap.xml")])
+        st = State(self.db)
+        st.replace_ai_notes([Suggestion(rule_id="AI", text="10.10.10.5: stale AI note",
+                                        why="from an earlier run", origin="ai")])
+        st.close()
+        code, out, _ = self.run_cli(["suggest"])
+        self.assertEqual(code, 0)
+        self.assertNotIn("AI (verify)", out)
+        self.assertNotIn("stale AI note", out)
+
     def test_suggest_on_empty_state(self):
         code, out, _ = self.run_cli(["suggest"])
         self.assertEqual(code, 0)
