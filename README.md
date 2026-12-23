@@ -17,7 +17,7 @@ dozens of others.
 > nmap/ffuf/pasted text), **P4** (confidence state on findings + local CVE/reference store),
 > **P6** (optional local LLM via Ollama, air-gapped; first real run with qwen2.5:7b on a laptop CPU: about 20 seconds), **P5** (more cross-host correlations: shared domain, recurring
 > account) and **P8** (shell hook + sanitized report), plus OSCP-level Active Directory
-> methodology rules and a curated learning-resources map. 176 tests, run on Python
+> methodology rules and a curated learning-resources map. 183 tests, run on Python
 > 3.9–3.14. The rest follows the milestones in the blueprint. Not a finished product yet.
 
 > **Not an attack tool.** Lanterna runs no scans and no exploits and ships no payloads.
@@ -31,7 +31,9 @@ clearly labelled, and never acts. Engagement data never leaves the machine, by d
 
 - **Rules-first, LLM-optional** — works with no model at all; the LLM only adds.
 - **Deterministic cross-host correlation** — credential reuse, pass-the-hash, pivoting,
-  the same build on hosts that look unrelated: the links a tired operator forgets.
+  the same build on hosts that look unrelated, a username enumerated on one host to try on
+  another's logins, a share and a web path that share a name: the links a tired operator
+  forgets, found instantly and the same way every time.
 - **A knowledge base that grows with the operator** — the rules are the author's own
   study notes, versioned (eJPT → OSCP).
 - **Air-gapped by contract** — the clean answer to the confidentiality/GDPR problem.

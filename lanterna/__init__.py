@@ -5,4 +5,4 @@ locale, suggerisce i passi successivi da una base di regole e redige una bozza
 di report. Nessuna parte di questo pacchetto tocca un bersaglio.
 """
 
-__version__ = "0.15.3"
+__version__ = "0.16.0"

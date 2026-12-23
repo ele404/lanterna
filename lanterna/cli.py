@@ -67,7 +67,8 @@ def _persist_rule_suggestions(state: State, hosts: List[tuple],
     svc_by_host = {h["id"]: svcs for h, svcs in hosts}
     creds = [dict(c) for c in state.credentials()]
     nets = [dict(n) for n in state.networks()]
-    corr = correlate.run([h for h, _ in hosts], svc_by_host, creds, nets)
+    finds = [dict(f) for f in state.findings()]
+    corr = correlate.run([h for h, _ in hosts], svc_by_host, creds, nets, finds)
     new += [s for s in corr if state.add_suggestion(s)]
     # KB CVE locale: riferimenti da verificare in base a prodotto+versione dei servizi
     new += [s for s in cvekb.match(hosts) if state.add_suggestion(s)]

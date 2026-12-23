@@ -266,6 +266,14 @@ doc updated, responsible-use note still accurate. Build in this order.
   hosts, and stay silent on empty/single-host state. The "service version shared by N
   hosts" case from §4.5 was already covered by `CORR-SAMEBUILD-001` in the MVP. Tests in
   `test_correlate_p5.py`.)**
+- **P10 — Two more correlations (0.16.0).** Links the local model found once but a rule can
+  find every time: **(Done — `CORR-ACCT-001` takes usernames enumerated on one host (from
+  enum4linux findings, generic accounts dropped) and points them at another host's auth
+  surfaces (login ports and web login pages); `CORR-NAME-001` flags a share whose name
+  echoes a share or web path on a different host (prefix match, ≥4 chars), e.g. a `backups`
+  share and a `/backup` web path. Both read the stable finding format our own parsers emit,
+  stay deterministic with a stable id + `why`, and fire only across distinct hosts. Tests in
+  `test_correlate_names_accounts.py`.)**
 - **P6 — Local LLM layer.** §4.6. Only after the deterministic core is solid, so the tool
   is proven useful with no model. *Done:* its acceptance test. **(Done — `OllamaBackend`
   talks to a LOCAL Ollama (localhost:11434) over stdlib urllib, adds `AI (verify)` notes on
