@@ -17,12 +17,14 @@ import subprocess
 from typing import Optional, Tuple
 
 
-def run_and_capture(command: str, timeout: Optional[int] = None) -> Tuple[str, str, int]:
+def run_and_capture(command: str, timeout: Optional[int] = None,
+                    umask: int = -1) -> Tuple[str, str, int]:
     """Esegue il comando dell'operatore nella shell e cattura stdout, stderr e il
-    codice d'uscita. Non solleva: un timeout diventa un codice 124 con una nota."""
+    codice d'uscita. Non solleva: un timeout diventa un codice 124 con una nota.
+    umask: quella dell'operatore, perche' i file che crea il SUO comando restino com'erano."""
     try:
         proc = subprocess.run(
-            command, shell=True, capture_output=True, text=True, timeout=timeout,
+            command, shell=True, capture_output=True, text=True, timeout=timeout, umask=umask,
         )
         return proc.stdout, proc.stderr, proc.returncode
     except subprocess.TimeoutExpired as exc:

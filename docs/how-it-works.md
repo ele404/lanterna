@@ -84,6 +84,13 @@ no notes (R2). `api.py` (a remote API) stays a disabled stub by design. An LLM o
 *adds* notes on top of rule output, labelled `AI (verify)`; it never edits or replaces a
 rule suggestion.
 
+A 7B model left alone writes generic notes ("scan for open ports", "review the configuration").
+So the model gets the state and the steps the rules already gave, and must answer in JSON
+with a target chosen from a closed list of the hosts and services that exist. The code then
+drops what is generic, repeated or about an unknown target, so a run may print fewer notes
+than the model wrote, or none. Notes describe the current state: each run replaces the
+previous ones.
+
 ## A note on parsing untrusted XML
 
 nmap XML comes from the operator's own scan, so the threat model is light, but the

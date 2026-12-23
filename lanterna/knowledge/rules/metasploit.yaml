@@ -5,6 +5,9 @@
   level: ejpt
   when:
     service.port: {in: [139, 445]}
+    # MS17-010 e' un difetto di Windows: su un server Samba o su un host Linux non c'entra
+    service.product: {not_contains: [samba]}
+    host.os: {not_contains: [linux, unix, bsd, mac os]}
   suggest:
     - text: "SMB on {host.ip}: in msfconsole 'use auxiliary/scanner/smb/smb_ms17_010' (RHOSTS {host.ip}); if vulnerable, 'search type:exploit eternalblue'."
       why: "EternalBlue candidate (MS17-010 / CVE-2017-0144) on an unpatched Windows SMBv1. The scanner confirms BEFORE launching the exploit, which on a non-vulnerable target can crash the service."

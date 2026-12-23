@@ -69,6 +69,12 @@ def _resolve(path: str, ctx: Mapping[str, Any]) -> Any:
 
 
 def _match_value(expected: Any, actual: Any) -> bool:
+    if isinstance(expected, dict) and "not_contains" in expected:
+        # vale anche quando il dato manca: "non risulta Linux" non e' "e' Windows", e la regola
+        # deve restare un candidato finche' non si sa
+        words = expected["not_contains"]
+        words = words if isinstance(words, list) else [words]
+        return not any(str(w).lower() in str(actual or "").lower() for w in words)
     if actual is None:
         return False
     if isinstance(expected, dict):

@@ -261,13 +261,15 @@ def _cmd_suggest(args, out: TextIO, err: TextIO) -> int:
         backend = make_backend(llm_cfg.pop("backend"), **llm_cfg)
         context = {
             "hosts": [
-                {"ip": h["ip"], "os": h.get("os"),
+                {"ip": h["ip"], "hostname": h.get("hostname"), "os": h.get("os"), "access": h.get("access"),
                  "services": [{k: s[k] for k in ("port", "name", "product", "version")}
                               for s in svcs]}
                 for h, svcs in hosts
             ],
             "findings": [{"severity": f["severity"], "title": f["title"]}
                          for f in state.findings()],
+            # cio' che le regole hanno gia' detto: il modello deve aggiungere, non ripetere
+            "suggested": [s["text"] for s in state.suggestions(origin="rule")],
         }
         try:
             notes = backend.enrich(context)
@@ -276,8 +278,8 @@ def _cmd_suggest(args, out: TextIO, err: TextIO) -> int:
         except Exception as exc:  # un backend non deve mai fermare il tool (R2)
             print(f"lanterna: LLM backend error ({exc}), ignored", file=err)
             notes = []
-    for n in notes:
-        state.add_suggestion(Suggestion(rule_id="AI", text=n.text, why=n.why, origin="ai"))
+    if notes:
+        state.replace_ai_notes([Suggestion(rule_id="AI", text=n.text, why=n.why, origin="ai") for n in notes])
 
     # stampa: prima i passi per-servizio raggruppati per host, poi il chaining
     rows = state.suggestions()
@@ -324,6 +326,7 @@ def _cmd_suggest(args, out: TextIO, err: TextIO) -> int:
         print("\n== AI (verify) ==", file=out)
         for r in ai:
             print(f"  {r['text']}", file=out)
+            print(f"        why: {r['why']}", file=out)
     print(f"\n{new} new suggestions.", file=out)
     state.close()
     return 0
@@ -452,7 +455,8 @@ def _auto_import(state: State, tool: str, text: str, source: str, sha: str,
 def _cmd_run(args, out: TextIO, err: TextIO) -> int:
     # R5: eseguiamo il comando DELL'OPERATORE e lo registriamo; non scegliamo noi
     # nulla e non originiamo attacchi.
-    stdout, stderr, code = journal.run_and_capture(args.command, timeout=args.timeout)
+    stdout, stderr, code = journal.run_and_capture(args.command, timeout=args.timeout,
+                                                   umask=args.operator_umask)
     sha = journal.sha256_text(stdout)
     jdir = _journal_dir(args.db)
     op = os.path.join(jdir, sha + ".out")
@@ -795,8 +799,12 @@ def main(argv: Optional[List[str]] = None, out: Optional[TextIO] = None,
     args = parser.parse_args(argv)
     # il DB effettivo dipende dal workspace corrente, se --db non e' esplicito
     args.db = _resolve_db(args)
+    # copie grezze, journal, report e CSV descrivono i sistemi del cliente: 0600, cartelle 0700
+    args.operator_umask = os.umask(0o077)
     try:
         return args.func(args, out, err)
     except (OSError, ValueError, engine.RuleError) as exc:
         print(f"error: {exc}", file=err)
         return 2
+    finally:
+        os.umask(args.operator_umask)

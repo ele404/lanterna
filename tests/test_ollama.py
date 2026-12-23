@@ -28,44 +28,77 @@ class OllamaUnitTests(unittest.TestCase):
         self.assertIn("445", s)
         self.assertIn("Thing", s)
 
-    def test_parse_strips_bullets_and_caps(self):
-        text = "\n".join(["- step one", "2) step two", "", "* step three"] + [f"x{i}" for i in range(10)])
-        notes = ollama._parse(text)
-        self.assertLessEqual(len(notes), 6)
-        self.assertEqual(notes[0].text, "step one")
-        self.assertEqual(notes[1].text, "step two")
-        self.assertTrue(all(n.why for n in notes))   # ogni nota ha un 'why' (verify)
+    CTX = {"hosts": [
+        {"ip": "10.0.0.1", "hostname": "dc01", "os": "Linux", "access": "root",
+         "services": [{"port": 445, "name": "smb", "product": "Samba", "version": "4.6"}]},
+        {"ip": "10.0.0.2", "services": [{"port": 21, "name": "ftp"}]}],
+        "suggested": ["enum4linux -a 10.0.0.1", "Try anonymous login on 10.0.0.2"]}
+
+    def enrich(self, notes):
+        b = OllamaBackend(endpoint="http://localhost:11434")
+        text = notes if isinstance(notes, str) else json.dumps(
+            {"notes": [{"target": t, "step": s, "reason": "r"} for t, s in notes]})
+        b._generate = lambda prompt, schema: text
+        return [n.text for n in b.enrich(self.CTX)], b.error
 
     def test_non_local_endpoint_sends_nothing(self):
         b = OllamaBackend(endpoint="http://10.9.9.9:11434")
-        # non deve nemmeno tentare: torna [] per il guard air-gapped
-        b._generate = lambda prompt: (_ for _ in ()).throw(AssertionError("must not call"))
-        self.assertEqual(b.enrich({"hosts": []}), [])
+        b._generate = lambda *a: (_ for _ in ()).throw(AssertionError("must not call"))
+        self.assertEqual(b.enrich(self.CTX), [])
 
-    def test_enrich_parses_generated_text(self):
-        b = OllamaBackend(endpoint="http://localhost:11434")
-        b._generate = lambda prompt: "check SMB signing\nenumerate users via RID cycling"
-        notes = b.enrich({"hosts": [{"ip": "10.0.0.1", "services": []}]})
-        self.assertEqual(len(notes), 2)
-        self.assertEqual(notes[0].text, "check SMB signing")
+    def test_note_names_its_target_and_asks_to_verify(self):
+        step = "compare the share backups with the files in the FTP root"
+        texts, error = self.enrich([("10.0.0.1:445/smb", step)])
+        self.assertEqual((texts, error), (["10.0.0.1:445/smb: " + step], ""))
+        note, = ollama._parse(json.dumps({"notes": [{"target": "10.0.0.1", "step": step}]}), ["10.0.0.1"], [])
+        self.assertIn("verify before acting", note.why)
 
-    def test_enrich_empty_generation_is_empty(self):
-        b = OllamaBackend(endpoint="http://localhost:11434")
-        b._generate = lambda prompt: ""
-        self.assertEqual(b.enrich({"hosts": []}), [])
+    def test_first_real_run_would_be_filtered(self):
+        # le cinque note vere di qwen2.5:7b con le prime istruzioni: tre non dicevano niente
+        real = ["scan for open ports using Nmap", "review SSH configuration for potential vulnerabilities",
+                "check for Apache configuration misconfigurations", "test Samba shares for writable directories",
+                "enumerate users and groups on the Linux host"]
+        self.assertEqual(self.enrich([("10.0.0.1", s) for s in real])[0],
+                         [f"10.0.0.1: {s}" for s in real[3:]])
 
-    def test_parse_keeps_a_leading_ip(self):
-        notes = ollama._parse("1. 10.10.10.5: check SMB signing\n10.10.10.9 runs an old FTP")
-        self.assertEqual([n.text for n in notes],
-                         ["10.10.10.5: check SMB signing", "10.10.10.9 runs an old FTP"])
+    def test_unknown_target_repeats_and_duplicates_are_dropped(self):
+        new = "mount the backups share read-only and look for config files"
+        texts, _ = self.enrich([("10.0.0.99", new), ("10.0.0.1", "run enum4linux -a 10.0.0.1"),
+                                ("10.0.0.1:445/smb", new), ("10.0.0.1", new), ("10.0.0.1", "")])
+        self.assertEqual(texts, ["10.0.0.1:445/smb: " + new])
+
+    def test_control_characters_do_not_reach_the_terminal(self):
+        texts, _ = self.enrich([("10.0.0.1", "read \x1b[2Jthe\nbanner of the backup service")])
+        self.assertNotIn("\x1b", texts[0])
+        self.assertNotIn("\n", texts[0])
+
+    def test_unusable_answers_never_raise(self):
+        for text in ("", "not json", "[]", "{}", '{"notes": "x"}', '{"notes": [1, null]}', '{"notes": []}'):
+            with self.subTest(text=text):
+                texts, error = self.enrich(text)
+                self.assertEqual(texts, [])
+                self.assertIn("nothing to add", error)
+
+    def test_schema_only_allows_known_targets(self):
+        targets = ollama._targets(self.CTX)
+        self.assertEqual(targets, ["10.0.0.1", "10.0.0.1:445/smb", "10.0.0.2", "10.0.0.2:21/ftp"])
+        self.assertEqual(ollama._schema(targets)["properties"]["notes"]["items"]["properties"]["target"]["enum"], targets)
+
+    def test_prompt_carries_state_and_suggested_steps(self):
+        prompt = ollama._prompt(self.CTX)
+        for part in ("dc01; Linux; access: root", "445/smb Samba 4.6", "- enum4linux -a 10.0.0.1"):
+            self.assertIn(part, prompt)
+
+
+ANSWER = json.dumps({"notes": [{"target": "10.0.0.1:80/http", "step": "look at /server-status without a login", "reason": "Apache"}]})
 
 
 class _FakeOllama(http.server.BaseHTTPRequestHandler):
     def do_POST(self):
         body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
-        self.server.prompt = body["prompt"]
+        self.server.body = body
         known = body["model"] == "ok"
-        data = json.dumps({"response": "- check SMB signing"} if known else {"error": "x"}).encode()
+        data = json.dumps({"response": ANSWER} if known else {"error": "x"}).encode()
         self.send_response(200 if known else 404)
         self.end_headers()
         self.wfile.write(data)
@@ -89,9 +122,11 @@ class OllamaHttpTests(unittest.TestCase):
         # con un proxy impostato i dati dell'ingaggio uscirebbero dalla macchina
         with mock.patch.dict(os.environ, {"http_proxy": "http://127.0.0.1:9", "no_proxy": ""}):
             b = OllamaBackend(model="ok", endpoint=self.url)
-            self.assertEqual([n.text for n in b.enrich(self.CTX)], ["check SMB signing"])
+            self.assertEqual([n.text for n in b.enrich(self.CTX)], ["10.0.0.1:80/http: look at /server-status without a login"])
         self.assertEqual(b.error, "")
-        self.assertIn("80/http Apache httpd 2.4.49", self.srv.prompt)
+        self.assertIn("80/http Apache httpd 2.4.49", self.srv.body["prompt"])
+        self.assertEqual(self.srv.body["options"]["temperature"], 0)
+        self.assertEqual(self.srv.body["format"]["required"], ["notes"])
 
     def test_failures_say_why(self):
         b = OllamaBackend(model="qwen2.5:7b", endpoint=self.url)

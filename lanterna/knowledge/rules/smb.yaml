@@ -8,9 +8,20 @@
       why: "Broad SMB enumeration: shares, users, OS, domain."
     - text: "smbclient -L //{host.ip}/ -N"
       why: "A null session often lists the shares with no credentials."
-    - text: "Check the SMB version; if it is SMBv1, consider MS17-010 (EternalBlue) on authorized labs only."
-      why: "SMBv1 is tied to known remote code execution vulnerabilities."
   references:
     - "ejpt-notes: cheatsheets/enumeration.md"
+    - "ejpt-notes: notes/06-system-host-based-attacks.md"
+  tags: [enumeration, smb]
+
+- id: SMB-V1-001
+  level: ejpt
+  when:
+    service.port: {in: [139, 445]}
+    service.product: {not_contains: [samba]}
+    host.os: {not_contains: [linux, unix, bsd, mac os]}
+  suggest:
+    - text: "Check the SMB version on {host.ip}; if it is SMBv1, consider MS17-010 (EternalBlue) on authorized labs only."
+      why: "SMBv1 on Windows is tied to known remote code execution vulnerabilities."
+  references:
     - "ejpt-notes: notes/06-system-host-based-attacks.md"
   tags: [enumeration, smb]

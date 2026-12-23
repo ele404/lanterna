@@ -7,7 +7,9 @@ lavora con gli oggetti di ``models.py``.
 
 from __future__ import annotations
 
+import os
 import sqlite3
+import stat
 from datetime import datetime, timezone
 from typing import List, Optional
 
@@ -117,11 +119,26 @@ def _now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
+def _make_private(path: str) -> None:
+    """Il DB contiene credenziali in chiaro: lo legge solo il proprietario (0600), con
+    qualunque umask. Un DB vecchio con permessi larghi viene stretto; se non e' tuo e non si
+    puo', l'errore arriva all'operatore invece di proseguire. I file -journal, -wal e -shm
+    prendono i permessi del DB: ci pensa SQLite."""
+    if os.name != "posix" or path == ":memory:":
+        return
+    try:
+        os.close(os.open(path, os.O_RDWR | os.O_CREAT | os.O_EXCL, 0o600))
+    except FileExistsError:
+        if stat.S_IMODE(os.stat(path).st_mode) & 0o077:
+            os.chmod(path, 0o600)
+
+
 class State:
     """Involucro sottile attorno a una connessione SQLite."""
 
     def __init__(self, path: str = "engagement.db"):
         self.path = path
+        _make_private(path)
         # same_thread spento non serve: restiamo in un solo thread, ma esplicito
         self.conn = sqlite3.connect(path)
         self.conn.row_factory = sqlite3.Row
@@ -357,6 +374,14 @@ class State:
 
     def credentials(self) -> List[sqlite3.Row]:
         return self.conn.execute("SELECT * FROM credentials ORDER BY host_id").fetchall()
+
+    def replace_ai_notes(self, notes: List[Suggestion]) -> None:
+        """Le note del modello valgono per lo stato di adesso: le nuove prendono il posto delle
+        vecchie, altrimenti a ogni 'suggest' la lista crescerebbe con varianti della stessa frase."""
+        self.conn.execute("DELETE FROM suggestions WHERE origin = 'ai'")
+        self.conn.commit()
+        for note in notes:
+            self.add_suggestion(note)
 
     def suggestions(self, origin: Optional[str] = None) -> List[sqlite3.Row]:
         if origin is None:

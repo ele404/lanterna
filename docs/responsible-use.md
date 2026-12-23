@@ -25,6 +25,11 @@ steps from a rule base, and drafts a report. It never touches a target.
 - **It does not act.** lanterna never runs a scan, an exploit, or any command. The
   suggestions it prints are text for a human to consider and run, on an authorized
   target, after judgement.
+- **Secrets are stored as plain text.** `lanterna cred --secret` writes the value in the
+  database. The database, raw copies, journal and reports are created readable by you only
+  (mode 600), and a database that was more open is tightened when it is opened, but anyone
+  who can read your files or a backup of them can read it. Leave `--secret` out when you do
+  not need it, and purge the workspace at the end.
 - **It contains no exploits or payloads.** The rule base holds standard, documented,
   operator-run commands and methodology, with a rationale for each. It does not ship
   credential lists, payloads, or exploit code, and contributions that add them are

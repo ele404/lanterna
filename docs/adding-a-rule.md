@@ -27,6 +27,7 @@ Values:
 - a string or number → exact match (case-insensitive for strings): `service.port: 21`
 - `{contains: "v1"}` → case-insensitive substring of the actual value
 - `{in: [80, 443]}` → membership
+- `{not_contains: [samba]}` → none of these words appears; also true when the value is unknown
 
 If **all** `when` keys reference only `host.*`, the rule is evaluated once per host;
 otherwise once per service.

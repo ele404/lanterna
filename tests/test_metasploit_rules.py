@@ -23,6 +23,19 @@ class MetasploitRuleTests(unittest.TestCase):
         self.assertIn("ms17_010", msf[0].text)
         self.assertTrue(msf[0].why)
 
+    def test_eternalblue_is_a_windows_problem(self):
+        # sul sample nmap usciva per dc01: Linux con Samba, dove MS17-010 non c'entra
+        def fired(product, os_):
+            h = dict(host(), os=os_)
+            return {s.rule_id for s in engine.run(self.rules, [(h, [svc(445, "microsoft-ds", product)])])}
+        for product, os_ in (("Samba smbd", None), ("Samba smbd", "Linux 4.x"), (None, "Linux 4.x")):
+            with self.subTest(product=product, os=os_):
+                self.assertFalse(fired(product, os_) & {"MSF-SMB-ETERNALBLUE", "SMB-V1-001"})
+                self.assertIn("SMB-ENUM-001", fired(product, os_))
+        for product, os_ in (("Microsoft Windows 7 - 10 microsoft-ds", "Windows 7"), (None, None)):
+            with self.subTest(product=product, os=os_):
+                self.assertLessEqual({"MSF-SMB-ETERNALBLUE", "SMB-V1-001"}, fired(product, os_))
+
     def test_vsftpd_234_matches_exact_version(self):
         out = engine.run(self.rules, [(host(), [svc(21, "ftp", "vsftpd", "2.3.4")])])
         self.assertTrue(any(s.rule_id == "MSF-VSFTPD-234" for s in out))
