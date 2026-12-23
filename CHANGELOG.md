@@ -7,6 +7,15 @@ All notable changes to the full version of Lanterna. The format follows
 Everything here stays within the project's rules (see `BLUEPRINT.md`): offline,
 rules-first, human-in-the-loop, no exploit code and no payloads.
 
+## [Unreleased]
+### Fixed
+- LANT-03: `.gitignore` now excludes SQLite side files (`-wal`, `-shm`, `.sqlite`), nested
+  result directories and tool output in any folder, matching the MVP; added a repository
+  test that checks it. Synthetic fixtures under `tests/data/` stay tracked.
+### Changed
+- README states the air-gap guarantee more precisely: Lanterna opens no network connection of
+  its own, but commands run through `lanterna run` are ordinary processes.
+
 ## [0.19.0] - 2026-12-23
 ### Added
 - Two more Active Directory candidates, detection-first and methodology only:

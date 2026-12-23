@@ -1,13 +1,24 @@
-# Dati dell'ingaggio: MAI nel versionamento (regole R3, R8)
+# Dati dell'ingaggio: MAI nel versionamento (regole R3, R8).
+# In qualunque cartella. -journal, -wal, -shm e i file .sqlite sono pezzi del database.
 *.db
+*.db-*
+*.sqlite*
 engagement.db
 report*.md
 share*.md
-/journal/
-/raw/
-/loot/
-*.ffuf.json
+*.csv
+journal/
+raw/
+loot/
+/private/
 config.toml
+# output degli strumenti da importare: fuori dal repo, tranne le fixture di test
+*.xml
+*.json
+*.jsonl
+*.nmap
+*.gnmap
+!/tests/data/*
 
 # Python
 __pycache__/
