@@ -63,15 +63,24 @@ def _persist_rule_suggestions(state: State, hosts: List[tuple],
     suggerimenti e restituisce solo quelli NUOVI. Usato da 'suggest' e da 'watch'
     (un punto solo, cosi' non divergono)."""
     rules = engine.load_rules(rules_dir)
-    new = [s for s in engine.run(rules, hosts) if state.add_suggestion(s)]
     svc_by_host = {h["id"]: svcs for h, svcs in hosts}
     creds = [dict(c) for c in state.credentials()]
     nets = [dict(n) for n in state.networks()]
     finds = [dict(f) for f in state.findings()]
     corr = correlate.run([h for h, _ in hosts], svc_by_host, creds, nets, finds)
-    new += [s for s in corr if state.add_suggestion(s)]
     # KB CVE locale: riferimenti da verificare in base a prodotto+versione dei servizi
-    new += [s for s in cvekb.match(hosts) if state.add_suggestion(s)]
+    cve = cvekb.match(hosts)
+    # una regola che vale per l'host puo' scattare su piu' porte con lo STESSO testo
+    # (es. AD su 88 e 389): la si tiene una volta sola, per host e per testo
+    seen = set()
+    new = []
+    for s in list(engine.run(rules, hosts)) + corr + cve:
+        key = (s.rule_id, s.host_id, s.text)
+        if key in seen:
+            continue
+        seen.add(key)
+        if state.add_suggestion(s):
+            new.append(s)
     return new
 
 

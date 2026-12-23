@@ -19,9 +19,48 @@
   when:
     service.port: {in: [88, 389, 636, 3268]}
   suggest:
-    - text: "Check {host.ip}'s domain for accounts with an SPN (Kerberoastable) and for AS-REP-roastable accounts; any tickets you get are cracked offline, on authorized labs only."
+    - text: "Check {host.ip}'s domain for Kerberoastable accounts with an SPN (GetUserSPNs.py / Rubeus kerberoast) and for AS-REP-roastable accounts without pre-auth (GetNPUsers.py); the tickets you get are cracked offline, on authorized labs only."
       why: "Service and legacy accounts often have weak passwords: these are among the most common OSCP/OSEP paths and need no exploit code, only a weak password to fall."
   references:
     - "The Hacker Recipes: Active Directory / Kerberos"
     - "ired.team: Active Directory & Kerberos abuse"
   tags: [active-directory, credentials]
+
+- id: AD-DELEGATION-001
+  level: oscp
+  when:
+    service.port: {in: [88, 389, 636, 3268]}
+  suggest:
+    - text: "Enumerate Kerberos delegation on {host.ip}'s domain (unconstrained, constrained, resource-based) with BloodHound or findDelegation.py. A delegation path is a common, exploit-free route to higher privilege; map it before acting, on authorized labs only."
+      why: "Delegation is a configuration, not a bug: the account that can impersonate others is handed to you by the setup, which is exactly why it is a favourite OSCP/OSEP path and why mapping comes before anything else."
+  references:
+    - "The Hacker Recipes: Active Directory / Kerberos delegation"
+    - "ired.team: Active Directory & Kerberos abuse"
+  tags: [active-directory, delegation]
+
+- id: AD-ACL-001
+  level: oscp
+  when:
+    service.port: {in: [88, 389, 636, 3268]}
+  suggest:
+    - text: "Enumerate the domain ACLs on {host.ip} with BloodHound and check for dangerous rights over users, groups or the domain object (GenericAll, WriteDacl, GenericWrite, AddMember). Follow the shortest path it draws, on authorized labs only."
+      why: "An over-permissive ACE lets one account reset another's password or add itself to a group with no exploit at all: on real domains this is usually a shorter path to Domain Admin than any CVE."
+  references:
+    - "The Hacker Recipes: Active Directory / DACL abuse"
+    - "SpecterOps: BloodHound documentation"
+  tags: [active-directory, acl]
+
+- id: AD-RELAY-001
+  level: oscp
+  when:
+    service.port: 445
+    # il relay NTLM e' un attacco Windows: su Samba o Linux non si applica
+    service.product: {not_contains: [samba]}
+    host.os: {not_contains: [linux, unix, bsd, mac os]}
+  suggest:
+    - text: "Check whether SMB signing is required on {host.ip} (nmap --script smb2-security-mode, or crackmapexec smb). If it is not, coerced authentication can be relayed elsewhere (ntlmrelayx) for lateral movement. Authorized labs only."
+      why: "SMB signing left off is a configuration gap, not an exploit: with a way to coerce a login, the authentication is relayed to another host as that account. Confirming signing status first tells you whether the path even exists."
+  references:
+    - "The Hacker Recipes: Active Directory / NTLM relay"
+    - "ejpt-notes: notes/06-system-host-based-attacks.md"
+  tags: [active-directory, relay, smb]

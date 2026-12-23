@@ -88,6 +88,21 @@ class CliTests(unittest.TestCase):
         self.assertNotIn("AI (verify)", out)
         self.assertNotIn("stale AI note", out)
 
+    def test_host_level_rule_not_duplicated_across_ports(self):
+        # un DC ha 88 e 389: una regola che vale per l'host (stesso testo) va mostrata UNA volta
+        xml = ('<?xml version="1.0"?><nmaprun><host>'
+               '<address addr="10.10.10.10" addrtype="ipv4"/>'
+               '<os><osmatch name="Windows Server 2019"/></os><ports>'
+               '<port portid="88" protocol="tcp"><state state="open"/><service name="kerberos-sec"/></port>'
+               '<port portid="389" protocol="tcp"><state state="open"/><service name="ldap"/></port>'
+               '</ports></host></nmaprun>')
+        f = os.path.join(self.tmp, "dc.xml")
+        with open(f, "w") as fh:
+            fh.write(xml)
+        self.run_cli(["import", "--tool", "nmap", f])
+        _, out, _ = self.run_cli(["suggest"])
+        self.assertEqual(out.count("[AD-ENUM-001]"), 1)
+
     def test_suggest_on_empty_state(self):
         code, out, _ = self.run_cli(["suggest"])
         self.assertEqual(code, 0)

@@ -281,6 +281,14 @@ doc updated, responsible-use note still accurate. Build in this order.
   `RDP-ENUM-001` + `RDP-BLUEKEEP-001` (CVE-2019-0708, Windows-only, scanner-first like
   EternalBlue), `MSSQL-ENUM-001` (post-auth, sysadmin/xp_cmdshell/linked servers) and
   `WINRM-ENUM-001`. Tests in `test_oscp_service_rules.py`.
+- **P12 — AD attack-path rules (0.18.0).** The OSCP/OSEP Active Directory chains, still
+  methodology only (what to enumerate or check, with the concrete tool named, no exploit or
+  payload): `AD-ACCOUNTS-001` now names GetUserSPNs.py / GetNPUsers.py / Rubeus for
+  Kerberoasting and AS-REP roasting; `AD-DELEGATION-001` maps unconstrained/constrained/RBCD
+  delegation (BloodHound, findDelegation.py); `AD-ACL-001` hunts dangerous ACEs
+  (GenericAll, WriteDacl, ...) with BloodHound; `AD-RELAY-001` flags SMB signing left off as
+  an NTLM-relay path (ntlmrelayx), Windows-only like EternalBlue. Tests in
+  `test_ad_advanced_rules.py`.
 - **P6 — Local LLM layer.** §4.6. Only after the deterministic core is solid, so the tool
   is proven useful with no model. *Done:* its acceptance test. **(Done — `OllamaBackend`
   talks to a LOCAL Ollama (localhost:11434) over stdlib urllib, adds `AI (verify)` notes on
