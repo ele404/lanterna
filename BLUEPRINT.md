@@ -289,6 +289,12 @@ doc updated, responsible-use note still accurate. Build in this order.
   (GenericAll, WriteDacl, ...) with BloodHound; `AD-RELAY-001` flags SMB signing left off as
   an NTLM-relay path (ntlmrelayx), Windows-only like EternalBlue. Tests in
   `test_ad_advanced_rules.py`.
+- **P13 — ADCS and ZeroLogon (0.19.0).** Two more AD candidates, detection-first and
+  methodology only: `ADCS-ESC-001` enumerates AD Certificate Services templates (certipy
+  find) and flags misconfigurations (ESC1/ESC8...); `AD-ZEROLOGON-001` names CVE-2020-1472
+  on a Windows DC but points only to a non-destructive checker and warns that the exploit
+  is destructive to the domain (authorized labs, owner sign-off). Tests added to
+  `test_ad_advanced_rules.py`.
 - **P6 — Local LLM layer.** §4.6. Only after the deterministic core is solid, so the tool
   is proven useful with no model. *Done:* its acceptance test. **(Done — `OllamaBackend`
   talks to a LOCAL Ollama (localhost:11434) over stdlib urllib, adds `AI (verify)` notes on

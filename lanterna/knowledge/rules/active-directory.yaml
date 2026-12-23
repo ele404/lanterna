@@ -64,3 +64,28 @@
     - "The Hacker Recipes: Active Directory / NTLM relay"
     - "ejpt-notes: notes/06-system-host-based-attacks.md"
   tags: [active-directory, relay, smb]
+
+- id: ADCS-ESC-001
+  level: oscp
+  when:
+    service.port: {in: [88, 389, 636, 3268]}
+  suggest:
+    - text: "On {host.ip}'s domain, enumerate AD Certificate Services and its templates (certipy find). Misconfigured templates (ESC1, ESC8 and similar) are a common, exploit-free path to higher privilege; map them before acting, on authorized labs only."
+      why: "A weak certificate template hands out a certificate that authenticates as a privileged account: it is configuration abuse, not a memory-corruption exploit, which is why it is reliable and a favourite OSEP path. Enumerating comes first, because most domains are not misconfigured."
+  references:
+    - "SpecterOps: Certified Pre-Owned (AD CS)"
+    - "The Hacker Recipes: Active Directory / ADCS"
+  tags: [active-directory, adcs]
+
+- id: AD-ZEROLOGON-001
+  level: oscp
+  when:
+    service.port: 88
+    # ZeroLogon e' un difetto del netlogon di Windows: il controller di dominio e' Windows
+    host.os: {not_contains: [linux, unix, bsd, mac os]}
+  suggest:
+    - text: "This domain controller ({host.ip}) may be exposed to ZeroLogon (CVE-2020-1472) if unpatched. Confirm the patch level with a NON-DESTRUCTIVE checker only (for example the Impacket/SecuraBV tester); do NOT run the exploit, which resets the DC machine-account password and is destructive to the whole domain. Authorized labs only, with the engagement owner's explicit sign-off."
+      why: "The checker is safe and just tells you whether the DC is patched; the exploit itself can break authentication for the entire domain, so it is never a casual step and the check decides whether it is even on the table."
+  references:
+    - "ejpt-notes: notes/04-vulnerability-assessment.md"
+  tags: [active-directory, windows]

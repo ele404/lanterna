@@ -18,7 +18,7 @@ dozens of others.
 > Ollama, air-gapped and off by default), **P7** (watch mode) and **P8** (shell hook +
 > sanitized report), plus an OSCP layer: service rules (DNS, SNMP, SMTP, NFS, LDAP, RDP,
 > MSSQL, WinRM) and Active Directory attack-path rules, and a curated learning-resources
-> map. 195 tests, run on Python 3.9–3.14. What is left is optional: a TUI (P9) and whatever
+> map. 199 tests, run on Python 3.9–3.14. What is left is optional: a TUI (P9) and whatever
 > a real engagement turns out to need. A personal project, not a commercial product.
 
 > **Not an attack tool.** Lanterna runs no scans and no exploits and ships no payloads.

@@ -7,6 +7,13 @@ All notable changes to the full version of Lanterna. The format follows
 Everything here stays within the project's rules (see `BLUEPRINT.md`): offline,
 rules-first, human-in-the-loop, no exploit code and no payloads.
 
+## [0.19.0] - 2026-12-23
+### Added
+- Two more Active Directory candidates, detection-first and methodology only:
+  `ADCS-ESC-001` (enumerate AD CS templates with certipy, flag ESC misconfigurations) and
+  `AD-ZEROLOGON-001` (CVE-2020-1472 on a Windows DC, non-destructive checker only, with an
+  explicit warning that the exploit is destructive to the domain).
+
 ## [0.18.1] - 2026-12-23
 ### Changed
 - Honest status in the `README` (the planned milestones P0–P8 are built) and a note in
