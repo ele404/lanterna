@@ -10,6 +10,8 @@
 backend = "none"
 
 # Solo per ollama. Deve essere un endpoint LOCALE: un host non locale viene ignorato.
+# Un modello piccolo basta (qwen2.5:7b gira su CPU, lento): le regole coprono gia' i fili
+# tra host, quindi l'LLM e' un extra, non una dipendenza.
 model = "llama3.1"
 endpoint = "http://localhost:11434"
 # secondi di attesa: su CPU la prima risposta e' lenta (il modello va caricato)

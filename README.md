@@ -10,15 +10,16 @@ you are starting here, read [BLUEPRINT.md](BLUEPRINT.md) first — it is the ste
 plan — and [docs/positioning.md](docs/positioning.md) for why this tool exists next to the
 dozens of others.
 
-> **Status: early build.** The architecture, rules and roadmap are written, and the build
-> has started on top of the MVP code. Done so far: **P0** (repo seeded from the MVP),
-> **P1** (workspaces — one DB per engagement), **P3** (command & evidence journal),
-> **P7** (watch mode), **P2** (parsers: feroxbuster, nuclei and enum4linux, on top of
-> nmap/ffuf/pasted text), **P4** (confidence state on findings + local CVE/reference store),
-> **P6** (optional local LLM via Ollama, air-gapped; first real run with qwen2.5:7b on a laptop CPU: about 20 seconds), **P5** (more cross-host correlations: shared domain, recurring
-> account) and **P8** (shell hook + sanitized report), plus OSCP-level Active Directory
-> methodology rules and a curated learning-resources map. 195 tests, run on Python
-> 3.9–3.14. The rest follows the milestones in the blueprint. Not a finished product yet.
+> **Status: the planned milestones are built.** On top of the MVP code this repo now has
+> **P0** (repo seeded from the MVP), **P1** (workspaces, one DB per engagement), **P2**
+> (parsers: feroxbuster, nuclei and enum4linux on top of nmap/ffuf/pasted text), **P3**
+> (command & evidence journal), **P4** (confidence state on findings plus a local
+> CVE/reference store), **P5** (cross-host correlations), **P6** (an optional local LLM via
+> Ollama, air-gapped and off by default), **P7** (watch mode) and **P8** (shell hook +
+> sanitized report), plus an OSCP layer: service rules (DNS, SNMP, SMTP, NFS, LDAP, RDP,
+> MSSQL, WinRM) and Active Directory attack-path rules, and a curated learning-resources
+> map. 195 tests, run on Python 3.9–3.14. What is left is optional: a TUI (P9) and whatever
+> a real engagement turns out to need. A personal project, not a commercial product.
 
 > **Not an attack tool.** Lanterna runs no scans and no exploits and ships no payloads.
 > Everything it prints is text for a human to weigh and run on an authorized target.
@@ -77,6 +78,7 @@ own database and hashed raw copies; nothing leaves the machine.
 - [docs/positioning.md](docs/positioning.md) — the 2026 landscape and Lanterna's niche.
 - [docs/learning-resources.md](docs/learning-resources.md) — curated free sources
   (eJPT→OSCP→OSEP), their licenses, and how to turn them into rules without copying.
+- [CHANGELOG.md](CHANGELOG.md) — what changed in each version.
 
 ## License
 
