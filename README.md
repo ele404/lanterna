@@ -28,7 +28,10 @@ dozens of others.
 
 The reasoning is a **deterministic rule engine**, not a model: every suggestion is
 reproducible and carries its reason. An optional **local** LLM layer only adds notes,
-clearly labelled, and never acts. Engagement data never leaves the machine, by design.
+clearly labelled, and never acts. Lanterna itself opens no network connection (the optional
+LLM talks only to a local Ollama), so the engagement data it stores does not leave the
+machine. Commands you run through `lanterna run` are ordinary processes and do whatever they
+would on their own: the guarantee is about Lanterna, not about the tools you drive with it.
 
 - **Rules-first, LLM-optional** — works with no model at all; the LLM only adds.
 - **Deterministic cross-host correlation** — credential reuse, pass-the-hash, pivoting,
@@ -39,7 +42,9 @@ clearly labelled, and never acts. Engagement data never leaves the machine, by d
   study notes, versioned (eJPT → OSCP): SMB, FTP, SSH, web and AD, plus DNS, SNMP, SMTP,
   NFS, LDAP, RDP, MSSQL and WinRM, each pointing at what to enumerate and why, never an
   exploit or a payload.
-- **Air-gapped by contract** — the clean answer to the confidentiality/GDPR problem.
+- **Air-gapped by contract** — Lanterna sends nothing off the machine on its own; the tools
+  you run through it still behave as they always do. The clean answer to the
+  confidentiality/GDPR problem, with that one honest caveat.
 
 ## Try the current build
 
