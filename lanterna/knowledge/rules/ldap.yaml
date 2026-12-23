@@ -1,0 +1,13 @@
+# Regole LDAP (porte 389/636/3268/3269). Enumerazione, lab autorizzati.
+# Completa active-directory.yaml: qui il bind anonimo concreto, la' la mappatura del dominio.
+- id: LDAP-ANON-001
+  level: ejpt
+  when:
+    service.port: {in: [389, 636, 3268, 3269]}
+  suggest:
+    - text: "LDAP on {host.ip}: try an anonymous bind (ldapsearch -x -H ldap://{host.ip} -s base, then dump the naming context) to read users, groups and descriptions."
+      why: "Directories that allow an anonymous bind leak the whole account list, and description fields sometimes even hold passwords: all of it with no credentials."
+  references:
+    - "ejpt-notes: notes/03-enumeration.md"
+    - "The Hacker Recipes: Active Directory / LDAP"
+  tags: [enumeration, ldap, active-directory]

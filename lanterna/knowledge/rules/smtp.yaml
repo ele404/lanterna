@@ -1,0 +1,12 @@
+# Regole SMTP (porta 25). Solo enumerazione su lab autorizzati.
+- id: SMTP-ENUM-001
+  level: ejpt
+  when:
+    service.port: 25
+  suggest:
+    - text: "SMTP on {host.ip}: test VRFY / EXPN / RCPT TO for user enumeration (smtp-user-enum) and record the valid names."
+      why: "A server that confirms which local users exist gives you a validated username list for password spraying elsewhere, before you have a single credential."
+  references:
+    - "ejpt-notes: notes/03-enumeration.md"
+    - "HackTricks: Pentesting SMTP"
+  tags: [enumeration, smtp]

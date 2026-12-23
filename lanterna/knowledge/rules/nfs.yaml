@@ -1,0 +1,12 @@
+# Regole NFS (porta 2049). Enumerazione e nota di privesc, lab autorizzati.
+- id: NFS-ENUM-001
+  level: ejpt
+  when:
+    service.port: 2049
+  suggest:
+    - text: "NFS on {host.ip}: list the exports (showmount -e {host.ip}), mount what is shared read-only and look for keys, configs and backups. Note any export with no_root_squash."
+      why: "Exported shares often hold SSH keys or credentials; an export with no_root_squash lets a local root write files the server trusts as root, a classic privilege-escalation path."
+  references:
+    - "ejpt-notes: notes/03-enumeration.md"
+    - "HackTricks: Pentesting NFS"
+  tags: [enumeration, nfs, privesc]

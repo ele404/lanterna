@@ -1,0 +1,12 @@
+# Regole MSSQL (porta 1433). Metodologia post-autenticazione, lab autorizzati.
+- id: MSSQL-ENUM-001
+  level: oscp
+  when:
+    service.port: 1433
+  suggest:
+    - text: "MSSQL on {host.ip}: once you have an account, connect (mssqlclient.py) and check whether it is sysadmin, whether xp_cmdshell is available, and what linked servers exist. Authorized labs only."
+      why: "A sysadmin login can reach command execution through xp_cmdshell, and linked servers often let one database hop to another host: both are common OSCP lateral-movement paths, but they need valid credentials and rights first."
+  references:
+    - "ejpt-notes: notes/06-system-host-based-attacks.md"
+    - "HackTricks: Pentesting MSSQL"
+  tags: [mssql, credentials]

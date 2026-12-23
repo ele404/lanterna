@@ -1,0 +1,12 @@
+# Regole WinRM (porte 5985/5986). Metodologia, lab autorizzati.
+- id: WINRM-ENUM-001
+  level: ejpt
+  when:
+    service.port: {in: [5985, 5986]}
+  suggest:
+    - text: "WinRM on {host.ip}: a remote-management service. With a valid local or domain account (or an NTLM hash) it usually gives an interactive shell (evil-winrm). Treat it as a login surface for credentials found elsewhere."
+      why: "WinRM is one of the most reliable footholds once you hold Windows credentials: it is often left open and maps a password or hash straight to a shell, no exploit needed."
+  references:
+    - "ejpt-notes: notes/06-system-host-based-attacks.md"
+    - "HackTricks: Pentesting WinRM"
+  tags: [winrm, credentials]

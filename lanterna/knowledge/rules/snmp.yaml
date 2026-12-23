@@ -1,0 +1,12 @@
+# Regole SNMP (porta 161/UDP). Solo enumerazione su lab autorizzati.
+- id: SNMP-ENUM-001
+  level: ejpt
+  when:
+    service.port: 161
+  suggest:
+    - text: "SNMP on {host.ip} (UDP 161): try the common read community 'public' with snmpwalk and note users, processes, listening ports and installed software."
+      why: "A default community string turns SNMP into a free inventory of the host: it often leaks local usernames and running services that point at the next step."
+  references:
+    - "ejpt-notes: notes/03-enumeration.md"
+    - "HackTricks: Pentesting SNMP"
+  tags: [enumeration, snmp]

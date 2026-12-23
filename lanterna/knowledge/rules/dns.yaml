@@ -1,0 +1,12 @@
+# Regole DNS (porta 53). Solo enumerazione su lab autorizzati.
+- id: DNS-ENUM-001
+  level: ejpt
+  when:
+    service.port: 53
+  suggest:
+    - text: "DNS on {host.ip}: try a zone transfer (dig axfr @{host.ip} <domain>) and note the domain and any hostnames it hands back."
+      why: "A misconfigured name server that allows AXFR returns the whole zone at once: hostnames, internal IPs and services you would otherwise have to guess."
+  references:
+    - "ejpt-notes: notes/03-enumeration.md"
+    - "HackTricks: Pentesting DNS"
+  tags: [enumeration, dns]

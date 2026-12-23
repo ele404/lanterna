@@ -274,6 +274,13 @@ doc updated, responsible-use note still accurate. Build in this order.
   share and a `/backup` web path. Both read the stable finding format our own parsers emit,
   stay deterministic with a stable id + `why`, and fire only across distinct hosts. Tests in
   `test_correlate_names_accounts.py`.)**
+- **P11 — OSCP service rules (0.17.0).** Methodology for services the eJPT set didn't cover,
+  same contract (what to enumerate and why, references, no exploit code or payloads):
+  `DNS-ENUM-001` (zone transfer), `SNMP-ENUM-001` (public community), `SMTP-ENUM-001` (user
+  enumeration), `NFS-ENUM-001` (exports, no_root_squash), `LDAP-ANON-001` (anonymous bind),
+  `RDP-ENUM-001` + `RDP-BLUEKEEP-001` (CVE-2019-0708, Windows-only, scanner-first like
+  EternalBlue), `MSSQL-ENUM-001` (post-auth, sysadmin/xp_cmdshell/linked servers) and
+  `WINRM-ENUM-001`. Tests in `test_oscp_service_rules.py`.
 - **P6 — Local LLM layer.** §4.6. Only after the deterministic core is solid, so the tool
   is proven useful with no model. *Done:* its acceptance test. **(Done — `OllamaBackend`
   talks to a LOCAL Ollama (localhost:11434) over stdlib urllib, adds `AI (verify)` notes on

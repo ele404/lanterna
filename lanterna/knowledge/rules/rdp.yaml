@@ -1,0 +1,25 @@
+# Regole RDP (porta 3389). Metodologia, lab autorizzati. Nessun exploit lanciato dal tool.
+- id: RDP-ENUM-001
+  level: ejpt
+  when:
+    service.port: 3389
+  suggest:
+    - text: "RDP on {host.ip}: note whether NLA is required, and once you have a valid account try it here (xfreerdp). RDP is a login surface, not something to exploit directly."
+      why: "RDP matters mostly as a way in with credentials you already have; whether NLA is on tells you if you need valid creds before anything else."
+  references:
+    - "ejpt-notes: notes/03-enumeration.md"
+    - "HackTricks: Pentesting RDP"
+  tags: [enumeration, rdp]
+
+- id: RDP-BLUEKEEP-001
+  level: oscp
+  when:
+    service.port: 3389
+    # BlueKeep e' un difetto di Windows: su xrdp/Linux non si applica
+    host.os: {not_contains: [linux, unix, bsd, mac os]}
+  suggest:
+    - text: "RDP on {host.ip}: consider BlueKeep (CVE-2019-0708) as a candidate on unpatched legacy Windows. Confirm with a scanner (auxiliary/scanner/rdp/cve_2019_0708_bluekeep) BEFORE anything else, on authorized labs only."
+      why: "The scanner confirms the patch level without risk; the exploit itself is unstable and can crash the target, so you only go further once the check is positive."
+  references:
+    - "ejpt-notes: notes/04-vulnerability-assessment.md"
+  tags: [rdp, windows]
