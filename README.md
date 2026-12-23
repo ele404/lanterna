@@ -17,7 +17,7 @@ dozens of others.
 > nmap/ffuf/pasted text), **P4** (confidence state on findings + local CVE/reference store),
 > **P6** (optional local LLM via Ollama, air-gapped; first real run with qwen2.5:7b on a laptop CPU: about 20 seconds), **P5** (more cross-host correlations: shared domain, recurring
 > account) and **P8** (shell hook + sanitized report), plus OSCP-level Active Directory
-> methodology rules and a curated learning-resources map. 174 tests, run on Python
+> methodology rules and a curated learning-resources map. 176 tests, run on Python
 > 3.9–3.14. The rest follows the milestones in the blueprint. Not a finished product yet.
 
 > **Not an attack tool.** Lanterna runs no scans and no exploits and ships no payloads.

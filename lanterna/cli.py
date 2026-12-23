@@ -266,7 +266,7 @@ def _cmd_suggest(args, out: TextIO, err: TextIO) -> int:
                               for s in svcs]}
                 for h, svcs in hosts
             ],
-            "findings": [{"severity": f["severity"], "title": f["title"]}
+            "findings": [{"severity": f["severity"], "title": f["title"], "detail": f["description"]}
                          for f in state.findings()],
             # cio' che le regole hanno gia' detto: il modello deve aggiungere, non ripetere
             "suggested": [s["text"] for s in state.suggestions(origin="rule")],

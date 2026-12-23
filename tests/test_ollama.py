@@ -67,6 +67,20 @@ class OllamaUnitTests(unittest.TestCase):
                                 ("10.0.0.1:445/smb", new), ("10.0.0.1", new), ("10.0.0.1", "")])
         self.assertEqual(texts, ["10.0.0.1:445/smb: " + new])
 
+    def test_summary_includes_finding_detail(self):
+        # il dettaglio del finding (account, share, percorsi) e' dove sta il filo da seguire
+        ctx = {"hosts": [], "findings": [
+            {"severity": "low", "title": "SMB users",
+             "detail": "Accounts visible via SMB: administrator, guest, svc_backup."}]}
+        self.assertIn("svc_backup", ollama._summarize(ctx))
+
+    def test_command_shaped_notes_are_dropped(self):
+        # una nota deve descrivere un collegamento a parole, non una riga di comando
+        link = "the backups share on 10.0.0.1 may hold files for the FTP host"
+        cmds = ["netstat -tuln | grep 22", "nmap --script ssh-hostkey 10.0.0.1"]
+        texts, _ = self.enrich([("10.0.0.1:445/smb", link)] + [("10.0.0.1", c) for c in cmds])
+        self.assertEqual(texts, ["10.0.0.1:445/smb: " + link])
+
     def test_control_characters_do_not_reach_the_terminal(self):
         texts, _ = self.enrich([("10.0.0.1", "read \x1b[2Jthe\nbanner of the backup service")])
         self.assertNotIn("\x1b", texts[0])

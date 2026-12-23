@@ -84,12 +84,18 @@ no notes (R2). `api.py` (a remote API) stays a disabled stub by design. An LLM o
 *adds* notes on top of rule output, labelled `AI (verify)`; it never edits or replaces a
 rule suggestion.
 
-A 7B model left alone writes generic notes ("scan for open ports", "review the configuration").
-So the model gets the state and the steps the rules already gave, and must answer in JSON
-with a target chosen from a closed list of the hosts and services that exist. The code then
-drops what is generic, repeated or about an unknown target, so a run may print fewer notes
-than the model wrote, or none. Notes describe the current state: each run replaces the
-previous ones.
+A 7B model left alone writes generic notes ("scan for open ports", "review the
+configuration") or command lines with invented flags. Neither is the point here: the
+rules already cover the per-host steps. The model is asked for one thing the rules do not
+do well — a link across hosts that is easy to miss when you read one machine at a time (an
+account, name or version seen in more than one place; a store of files on one host that
+may matter to a service on another). So it receives the state *including the detail of each
+finding* (accounts, shares, paths — where those links live) plus the steps already
+suggested, and must answer in JSON, in plain words, with a target chosen from a closed list
+of the hosts and services that exist. The code then drops what is generic, repeated, a bare
+command, or about an unknown target, so a run may print fewer notes than the model wrote, or
+none. The more tools you have imported (not just an nmap scan), the more the model has to
+connect. Notes describe the current state: each run replaces the previous ones.
 
 ## A note on parsing untrusted XML
 
